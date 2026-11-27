@@ -89,6 +89,30 @@ class MultiRolloutTests(unittest.TestCase):
             self.assertIn(root/'boundary_cases.json', calls[-1][1])
             self.assertEqual(result['patches'], str(root/'revised_patches.json'))
 
+    def test_resume_reuses_completed_analysis_and_keeps_failed_attempt(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            saved = root/'analysis'
+            saved.mkdir()
+            report = saved/'report.json'
+            report.write_text('{"analysis": "saved"}')
+            (saved/'result.json').write_text(json.dumps({'status':'completed','report_path':str(report)}))
+            (root/'generation').mkdir()
+            (root/'generation/error.txt').write_text('429')
+            calls = []
+            class Client:
+                def run(self, config, prompt, materials, output, environment, **kwargs):
+                    calls.append(output.name)
+                    output.mkdir()
+                    report = output/'report.json'
+                    report.write_text('{"patches": []}')
+                    return SimpleNamespace(status='completed', report_path=report)
+            analyze_and_generate([], AgentConfig('m','https://example.com'), root, {},
+                                 client=Client(), resume=True)
+            self.assertEqual(calls, ['generation'])
+            self.assertEqual((root/'analysis.json').read_text(), '{"analysis": "saved"}')
+            self.assertEqual((root/'attempts/generation-000001/error.txt').read_text(), '429')
+
 
 if __name__ == '__main__':
     unittest.main()

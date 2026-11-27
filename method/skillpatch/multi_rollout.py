@@ -2,6 +2,7 @@
 from dataclasses import replace
 from pathlib import Path
 import shutil
+import json
 
 from harness.agent_client import AgentClient
 from excutor.executor_adapter.storage import write_json
@@ -9,7 +10,7 @@ from excutor.executor_adapter.storage import write_json
 PROMPTS = Path(__file__).resolve().parents[2] / 'prompts/skillpatch'
 
 
-def analyze_and_generate(materials, config, output, environment, *, client=None, boundary_aware=False):
+def analyze_and_generate(materials, config, output, environment, *, client=None, boundary_aware=False, resume=False):
     """Forward every rollout and the unvalidated analysis to patch generation.
 
     No diagnosis adapter, eligibility filter, report/patch schema validation,
@@ -28,6 +29,22 @@ def analyze_and_generate(materials, config, output, environment, *, client=None,
         stages += [('boundary_cases', 'multi_rollout_boundary_cases.md'),
                    ('revision', 'multi_rollout_boundary_revision.md')]
     for stage, prompt_name in stages:
+        name = {'analysis': 'analysis.json', 'generation': 'patches.json',
+                'boundary_cases': 'boundary_cases.json', 'revision': 'revised_patches.json'}[stage]
+        destination = output / name
+        stage_output = output / stage
+        receipt = stage_output / 'result.json'
+        if resume and receipt.exists():
+            saved = json.loads(receipt.read_text())
+            if saved.get('status') == 'completed' and saved.get('report_path'):
+                shutil.copyfile(saved['report_path'], destination)
+                materials = [*materials, destination]
+                continue
+        if stage_output.exists():
+            history = output / 'attempts'
+            history.mkdir(exist_ok=True)
+            index = len(list(history.glob(stage+'-*'))) + 1
+            stage_output.rename(history / f'{stage}-{index:06d}')
         prompt = (PROMPTS / prompt_name).read_text()
         result = client.run(agent, prompt, list(materials), output / stage,
                             environment, progress=print)
@@ -35,9 +52,6 @@ def analyze_and_generate(materials, config, output, environment, *, client=None,
             state.update(status=result.status, stage=stage, errors=result.errors)
             write_json(output / 'result.json', state)
             return state
-        name = {'analysis': 'analysis.json', 'generation': 'patches.json',
-                'boundary_cases': 'boundary_cases.json', 'revision': 'revised_patches.json'}[stage]
-        destination = output / name
         shutil.copyfile(result.report_path, destination)
         materials = [*materials, destination]
     state.update(status='completed', analysis=str(output / 'analysis.json'),

@@ -23,6 +23,16 @@ ROOT = Path(__file__).resolve().parents[2]
 def execute_task(row, skill, folder, environment, split):
     os.environ['ALFWORLD_DATA'] = environment['ALFWORLD_DATA']
     folder.mkdir(parents=True, exist_ok=True)
+    execution = folder/'execution'
+    receipt = execution/'result.json'
+    if receipt.exists():
+        saved = json.loads(receipt.read_text())
+        if saved.get('status') == 'completed':
+            return saved
+    if execution.exists():
+        attempts = folder/'attempts'
+        attempts.mkdir(exist_ok=True)
+        execution.rename(attempts/f'execution-{len(list(attempts.iterdir()))+1:06d}')
     tasks = folder/'tasks.json'
     write_json(tasks, [row['task_ref']])
     base = execution_config(ROOT/'configs/alfworld/execution.toml', environment)
@@ -44,7 +54,7 @@ def train_job(row, root, rounds, environment):
         write_json(manifest, {'skill': str(skill), 'task': row['task_ref'], 'rounds': records})
     _, agent = load_stage_agent_config(root/'inputs/evolution.toml', 'stage1', environment=environment)
     result = analyze_and_generate([manifest, skill], agent.agent, folder/'method',
-                                  environment, boundary_aware=True)
+                                  environment, boundary_aware=True, resume=True)
     return {'task': row['id'], **result, 'manifest': str(manifest)}
 
 
@@ -59,28 +69,39 @@ def main(argv=None):
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--rounds', type=int, default=2)
     parser.add_argument('--workers', type=int, default=10)
+    parser.add_argument('--resume', action='store_true')
     args = parser.parse_args(argv)
     environment = load_environment(args.env_file)
     environment.setdefault('ALFWORLD_DATA', str(ROOT.parent/'datasets/alfworld-data'))
     root = args.output.resolve()
-    root.mkdir(parents=True, exist_ok=False)
-    (root/'inputs').mkdir()
-    shutil.copyfile(ROOT/'method/eviskill/skills/alfworld_initial.md', root/'inputs/SKILL.md')
+    root.mkdir(parents=True, exist_ok=args.resume)
+    (root/'inputs').mkdir(exist_ok=args.resume)
+    if not args.resume:
+        shutil.copyfile(ROOT/'method/eviskill/skills/alfworld_initial.md', root/'inputs/SKILL.md')
     # Keep prompt paths valid by making them absolute in the saved agent config.
     config = (ROOT/'configs/agents/evolution.toml').read_text().replace('../../prompts/', str(ROOT/'prompts')+'/')
-    (root/'inputs/evolution.toml').write_text(config)
-    cohorts = discover(Path(environment['ALFWORLD_DATA']))
-    write_json(root/'plan.json', {'rounds': args.rounds, 'workers': args.workers,
+    if not args.resume:
+        (root/'inputs/evolution.toml').write_text(config)
+    cohorts = (json.loads((root/'plan.json').read_text())['cohorts'] if args.resume
+               else discover(Path(environment['ALFWORLD_DATA'])))
+    if args.resume:
+        args.rounds = json.loads((root/'plan.json').read_text())['rounds']
+    if not args.resume:
+        write_json(root/'plan.json', {'rounds': args.rounds, 'workers': args.workers,
         'induction': 'boundary-aware', 'stage3': True, 'cohorts': cohorts,
         'counts': {k:len(v) for k,v in cohorts.items()},
         'protocol': 'existing EviSkill seed42 train96/val48/full valid_unseen; no val selection'})
-    state = {'status': 'running', 'phase': 'training', 'training': {}, 'tests': {}}
+    state = (json.loads((root/'status.json').read_text()) if args.resume else
+             {'training': {}, 'tests': {}})
+    state.update(status='running', phase='training', workers=args.workers)
+    state.setdefault('worker_history', []).append({'workers':args.workers, 'resume':args.resume})
     def save():
         write_json(root/'status.json', state)
     save()
     try:
         with ProcessPoolExecutor(max_workers=args.workers, mp_context=multiprocessing.get_context('spawn')) as pool:
-            futures = {pool.submit(train_job, row, root, args.rounds, environment): row['id'] for row in cohorts['train']}
+            futures = {pool.submit(train_job, row, root, args.rounds, environment): row['id'] for row in cohorts['train']
+                       if state['training'].get(row['id'], {}).get('status') != 'completed'}
             for future in as_completed(futures):
                 key = futures[future]
                 state['training'][key] = future.result()
@@ -96,6 +117,10 @@ def main(argv=None):
         write_json(index, {'skill': str(root/'inputs/SKILL.md'),
                           'sources': [state['training'][row['id']] for row in cohorts['train']]})
         _, agent = load_stage_agent_config(root/'inputs/evolution.toml', 'stage3', environment=environment)
+        if (root/'stage3').exists():
+            history = root/'stage3-attempts'
+            history.mkdir(exist_ok=True)
+            (root/'stage3').rename(history/f'{len(list(history.iterdir()))+1:06d}')
         result = AgentClient().run(replace(agent.agent, timeout_sec=None),
             (PROMPTS/'multi_rollout_consolidation.md').read_text(), [index, root/'inputs/SKILL.md'],
             root/'stage3', environment, progress=print)
@@ -105,7 +130,7 @@ def main(argv=None):
             return
         shutil.copyfile(result.report_path, root/'stage3.json')
         proposal = json.loads((root/'stage3.json').read_text())
-        (root/'frozen').mkdir()
+        (root/'frozen').mkdir(exist_ok=True)
         # Keep the original body and append the unfiltered final supplements.
         text = (root/'inputs/SKILL.md').read_text()+'\n\n# SkillPatch supplements\n'
         for patch in proposal['patches']:
@@ -116,7 +141,8 @@ def main(argv=None):
         save()
         with ProcessPoolExecutor(max_workers=args.workers, mp_context=multiprocessing.get_context('spawn')) as pool:
             futures = {pool.submit(test_job, row, root, environment, condition): condition+'/'+row['id']
-                       for condition in ('initial', 'skillpatch') for row in cohorts['test']}
+                       for condition in ('initial', 'skillpatch') for row in cohorts['test']
+                       if state['tests'].get(condition+'/'+row['id'], {}).get('status') != 'completed'}
             for future in as_completed(futures):
                 key = futures[future]
                 state['tests'][key] = future.result()
