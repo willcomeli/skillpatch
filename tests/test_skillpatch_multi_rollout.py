@@ -71,6 +71,24 @@ class MultiRolloutTests(unittest.TestCase):
             self.assertEqual(result['status'], 'failed')
             self.assertFalse((root/'patches.json').exists())
 
+    def test_boundary_cases_are_forwarded_to_revision(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            calls = []
+            class Client:
+                def run(self, config, prompt, materials, output, environment, **kwargs):
+                    calls.append((output.name, list(materials)))
+                    output.mkdir()
+                    report = output/'report.json'
+                    report.write_text('{"raw": "unvalidated"}')
+                    return SimpleNamespace(status='completed', report_path=report)
+            result = analyze_and_generate([], AgentConfig('m', 'https://example.com'),
+                root, {}, client=Client(), boundary_aware=True)
+            self.assertEqual([name for name, _ in calls],
+                             ['analysis', 'generation', 'boundary_cases', 'revision'])
+            self.assertIn(root/'boundary_cases.json', calls[-1][1])
+            self.assertEqual(result['patches'], str(root/'revised_patches.json'))
+
 
 if __name__ == '__main__':
     unittest.main()

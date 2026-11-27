@@ -9,7 +9,7 @@ from excutor.executor_adapter.storage import write_json
 PROMPTS = Path(__file__).resolve().parents[2] / 'prompts/skillpatch'
 
 
-def analyze_and_generate(materials, config, output, environment, *, client=None):
+def analyze_and_generate(materials, config, output, environment, *, client=None, boundary_aware=False):
     """Forward every rollout and the unvalidated analysis to patch generation.
 
     No diagnosis adapter, eligibility filter, report/patch schema validation,
@@ -22,8 +22,12 @@ def analyze_and_generate(materials, config, output, environment, *, client=None)
     agent = replace(config, timeout_sec=None)
     state = {'status': 'running', 'materials': [str(p) for p in materials]}
     write_json(output / 'result.json', state)
-    for stage, prompt_name in [('analysis', 'multi_rollout_analysis.md'),
-                               ('generation', 'multi_rollout_generation.md')]:
+    stages = [('analysis', 'multi_rollout_analysis.md'),
+              ('generation', 'multi_rollout_generation.md')]
+    if boundary_aware:
+        stages += [('boundary_cases', 'multi_rollout_boundary_cases.md'),
+                   ('revision', 'multi_rollout_boundary_revision.md')]
+    for stage, prompt_name in stages:
         prompt = (PROMPTS / prompt_name).read_text()
         result = client.run(agent, prompt, list(materials), output / stage,
                             environment, progress=print)
@@ -31,10 +35,13 @@ def analyze_and_generate(materials, config, output, environment, *, client=None)
             state.update(status=result.status, stage=stage, errors=result.errors)
             write_json(output / 'result.json', state)
             return state
-        destination = output / ('analysis.json' if stage == 'analysis' else 'patches.json')
+        name = {'analysis': 'analysis.json', 'generation': 'patches.json',
+                'boundary_cases': 'boundary_cases.json', 'revision': 'revised_patches.json'}[stage]
+        destination = output / name
         shutil.copyfile(result.report_path, destination)
         materials = [*materials, destination]
     state.update(status='completed', analysis=str(output / 'analysis.json'),
-                 patches=str(output / 'patches.json'))
+                 patches=str(output / ('revised_patches.json' if boundary_aware else 'patches.json')),
+                 boundary_aware=boundary_aware)
     write_json(output / 'result.json', state)
     return state

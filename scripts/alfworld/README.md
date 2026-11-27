@@ -16,6 +16,25 @@ SkillPatch，不按成功/失败筛选，不经过诊断和补丁内容校验。
 `--collect-only` 只采集；`--skill` 可以指定其他初始 Skill 文件。
 此入口止于补丁生成，不运行补丁评测。
 
+多轨迹 + boundary-aware + Stage3 的完整实验：
+
+```bash
+.venvs/alfworld-smoke/bin/python -u -m scripts.alfworld.multi_rollout_full \
+  --env-file .env.scienceworld --rounds 2 --workers 10 \
+  --output runs/alfworld/multi-rollout-full
+```
+
+沿用当前 seed-42 协议：96 train、48 val、134 test；val 不参与候选选择。
+每个 train 固定原始 Skill 执行 k 次，再联合分析、生成初版补丁、提出 INV/CON
+场景、修订补丁。之后 Stage3 读取全部训练来源和场景，按原文位置与决策语义
+决定 keep/merge/defer，输出完整补丁列表；任务来源在索引中分别保留。
+这一多轨迹路径沿用 `when_to_use/how_to_interpret`，不调用旧版的锚点与格式
+校验器。与旧版 Stage3 不同，目标分组交由整合 Agent 分析，不由程序强制绑定。
+最终将补充文本附加到原始 Skill 后冻结，才开始 initial/skillpatch 两组完整 test。
+训练任务（包括两轮执行及其方法会话）最多同时 10 个；测试任务同样最多 10 个。
+`status.json` 记录阶段与任务状态，`summary.json` 保存最终比较，原始证据在各任务目录。
+输出必须为新目录；此入口尚无自动续跑功能。方法进程失败将保留现场并标记失败。
+
 本目录准备和运行 EvoSkill、Trace2Skill、SkillOpt、No Skill、SkillAligner、SkillPatch。
 **准备命令不会启动环境任务、调用模型或训练。实际实验必须显式执行 `run` 或单方法脚本。**
 
