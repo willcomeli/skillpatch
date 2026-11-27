@@ -1,5 +1,21 @@
 # ALFWorld 六个 baseline 的全量实验脚本
 
+## 单任务多轮 SkillPatch 连通测试
+
+```bash
+.venvs/alfworld-smoke/bin/python -m scripts.alfworld.multi_rollout \
+  --env-file .env.scienceworld --rounds 2 \
+  --gamefile /path/to/train/task/game.tw-pddl \
+  --output runs/alfworld/multi-rollout-smoke
+```
+
+固定同一份 initial Skill，每轮启动独立环境。全部轮次的原始轨迹共同输入
+SkillPatch，不按成功/失败筛选，不经过诊断和补丁内容校验。
+`rollouts.json` 保存各轮归档位置；`method/analysis.json` 和
+`method/patches.json` 保存联合分析及补丁原始输出。
+`--collect-only` 只采集；`--skill` 可以指定其他初始 Skill 文件。
+此入口止于补丁生成，不运行补丁评测。
+
 本目录准备和运行 EvoSkill、Trace2Skill、SkillOpt、No Skill、SkillAligner、SkillPatch。
 **准备命令不会启动环境任务、调用模型或训练。实际实验必须显式执行 `run` 或单方法脚本。**
 
