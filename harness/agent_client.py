@@ -20,7 +20,7 @@ class AgentConfig:
     base_url: str
     api_key_env: str = 'DEEPSEEK_API_KEY'
     harness: str = 'openhands'
-    timeout_sec: int = 600
+    timeout_sec: int | None = 600
     command: tuple[str, ...] = ()
 
     def __post_init__(self):
@@ -28,8 +28,8 @@ class AgentConfig:
             raise ValueError('Agent model and credential variable are required')
         if not self.base_url.startswith(('http://', 'https://')):
             raise ValueError('Agent base_url must be an HTTP(S) URL')
-        if type(self.timeout_sec) is not int or self.timeout_sec <= 0:
-            raise ValueError('Agent timeout_sec must be a positive integer')
+        if self.timeout_sec is not None and (type(self.timeout_sec) is not int or self.timeout_sec <= 0):
+            raise ValueError('Agent timeout_sec must be a positive integer or None')
         if self.harness not in {'openhands', 'codex'}:
             raise ValueError('Agent harness must be openhands or codex')
 

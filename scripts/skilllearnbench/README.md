@@ -1,5 +1,40 @@
 # SkillLearnBench 实验编排
 
+## 多轮轨迹联合输入 SkillPatch
+
+独立入口在固定同一份原始 Skill 的情况下，为每类训练种子执行 k 次。
+每轮使用独立执行目录和新任务环境；收集完成后，一次性把该任务全部轨迹
+交给 SkillPatch 联合分析，再把分析结果直接交给补丁生成。
+成功、失败和执行返回的错误记录全部保留，不按评分或成功状态过滤。
+
+```bash
+.venvs/alfworld-smoke/bin/python -m scripts.skilllearnbench.multi_rollout \
+  --env-file .env.scienceworld --rounds 3 \
+  --output runs/skilllearnbench/multi-rollout
+```
+
+`--tasks court-form-filling` 可选择类别；省略则处理所有类别的 `<family>-1`。
+`--collect-only` 只采集，不需要方法模型配置或凭据。
+采集后的 `rollouts.json` 可单独输入方法，不重新采集：
+
+```bash
+.venvs/alfworld-smoke/bin/python -m scripts.skilllearnbench.multi_rollout \
+  --env-file .env.scienceworld \
+  --manifest runs/skilllearnbench/multi-rollout/court-form-filling-1/rollouts.json \
+  --output runs/skilllearnbench/multi-rollout-analysis
+```
+
+方法层不经过原有 DiagnosisAdapter、成功跳过、诊断/引用/锚点校验、
+patch schema 校验、问题数量限制、评分筛选或执行验证，也不加方法会话时限。
+底层模型 harness 仍负责进程运行、凭据处理和 JSON 报告传输。
+模型自行组织分析和 patch 字段，原始输出分别保存为 `method/analysis.json`
+和 `method/patches.json`。该入口止于生成；不自动接入要求标准 patch 结构的
+部署/整合/测试流程。现有六方法实验入口保持原流程。
+
+每个任务的 `skill/` 是采集前的 Skill 副本，`rollouts/000001` 等为各轮归档，
+`rollouts.json` 记录每轮归档路径和完整执行结果。不同轮次之间不更新 Skill。
+输出使用新目录；本入口暂不实现自动续采。
+
 仅新增 scripts/skilllearnbench、configs/skilllearnbench 和对应编排测试；不修改 method/ 的学习、生成或验证实现。
 执行直接使用已注册的 SkillLearnBenchExecutionAdapter + Executor + BenchFlowBackend。
 
