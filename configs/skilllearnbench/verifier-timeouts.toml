@@ -1,0 +1,4 @@
+# Explicit user-approved exceptions to the dataset's verifier budgets (seconds).
+# Agent execution, environment setup and all other task budgets stay native.
+[tasks]
+nlp-paper-reproduction-1 = 1800

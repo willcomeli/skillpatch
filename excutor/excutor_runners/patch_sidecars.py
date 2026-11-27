@@ -25,7 +25,7 @@ _SECTION_HEADINGS = {
 }
 
 
-def _checked_target(skill_root: Path, target: dict) -> None:
+def _checked_target(skill_root: Path, target: dict, *, allow_text_resources: bool = False) -> None:
     if set(target) != {"relative_path", "scope", "quote", "version"}:
         raise ValueError("Sidecar target fields do not match the schema")
     value = target["relative_path"]
@@ -41,7 +41,9 @@ def _checked_target(skill_root: Path, target: dict) -> None:
             raise ValueError("Sidecar target cannot contain symlinks")
         if path != skill_root / value and (path / "SKILL.md").is_file():
             raise ValueError("Sidecar target belongs to a nested Skill")
-    if not path.is_file() or path.suffix.lower() != ".md":
+    if not path.is_file():
+        raise ValueError("Sidecar target must be an original regular file")
+    if path.suffix.lower() != ".md" and not allow_text_resources:
         raise ValueError("Sidecar target must be a Markdown instruction file")
     if value in {SIDECAR_MARKDOWN, SIDECAR_MANIFEST}:
         raise ValueError("Sidecar target must refer to an original instruction")
@@ -85,7 +87,8 @@ def _validate_entries(skill_root: Path, entries: list[dict], schema_version: int
                 raise ValueError("Sidecar patch text contains a reserved marker or null byte")
         if not isinstance(entry["target"], dict):
             raise ValueError("Sidecar patch target must be an object")
-        _checked_target(skill_root, entry["target"])
+        _checked_target(skill_root, entry["target"],
+                        allow_text_resources=schema_version == NOTE_EXAMPLE_SIDECAR_VERSION)
 
 
 def _markdown(entries: list[dict], schema_version: int) -> tuple[str, list[dict]]:

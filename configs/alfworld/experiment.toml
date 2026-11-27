@@ -1,0 +1,17 @@
+# EviSkill seed-42 split: train96 / val48 / full valid_unseen. EvoSkill retains upstream sampling rather than inventing epochs.
+[execution]
+baseline_workers = 2
+workers = 2
+task_retries = 2
+
+[evoskill]
+max_iterations = 5
+frontier_size = 3
+no_improvement_limit = 5
+score_mode = "hard"
+
+[skillpatch]
+consolidate = true
+
+[trace2skill]
+max_output_tokens = 32768

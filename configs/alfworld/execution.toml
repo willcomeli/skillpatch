@@ -1,0 +1,25 @@
+[task]
+benchmark = "alfworld"
+path = "/Users/willcomeli/work/skillpatch/datasets/alfworld-data/smoke_tasks.local.json"
+skill_mode = "no-skill"
+
+[agent]
+name = "native"
+model_env = "EXECUTION_MODEL"
+api_key_env = "EXECUTION_API_KEY"
+base_url_env = "EXECUTION_BASE_URL"
+temperature = 0.0
+max_tokens = false
+max_retries = 3
+
+[runtime]
+backend = "eviskill"
+
+[runtime.runner_options]
+max_steps = 2147483647
+alfworld_path = "/Users/willcomeli/work/skillpatch/datasets/alfworld"
+alfworld_config = "/Users/willcomeli/work/skillpatch/datasets/alfworld/configs/base_config.yaml"
+alfworld_split = "eval_out_of_distribution"
+
+[output]
+root = "../../runs/alfworld"

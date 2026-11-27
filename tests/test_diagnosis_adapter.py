@@ -16,7 +16,7 @@ class DiscoveryContextTests(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
-        self.root = Path(self.temporary.name) / "synthetic-run"
+        self.root = Path(self.temporary.name).resolve() / "synthetic-run"
         self.task = self.root / "input/tasks/demo"
         self.skills = self.task / "environment/skills"
         self.manifest_path = self.root / "input/manifest.json"

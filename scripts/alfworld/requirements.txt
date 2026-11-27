@@ -1,0 +1,13 @@
+# Add method dependencies to the existing, CPU-only ALFWorld environment.
+# Do not install requirements.lock.txt here: it pins NumPy 2, while this runtime uses NumPy 1.
+numpy>=1.26,<2
+openai>=1.30
+pyyaml>=6
+diskcache>=5.6
+pandas>=2
+tomli-w>=1.2
+openai-codex-sdk>=0.1.11
+json-repair>=0.30
+openpyxl>=3.1
+azure-identity>=1.15
+azure-core>=1.30

@@ -12,7 +12,7 @@ _factories: dict[str, Callable[[], ExecutionAdapter]] = {}
 def register_execution_adapter(name: str, factory: Callable[[], ExecutionAdapter]) -> None:
     if not isinstance(name, str) or not name.strip() or not callable(factory):
         raise ValueError("Adapter registration needs a name and a factory")
-    if name in _factories or name == "skillsbench":
+    if name in _factories or name in {"skillsbench", "skilllearnbench"}:
         raise ValueError(f"Adapter already registered: {name}")
     _factories[name] = factory
 
@@ -25,6 +25,9 @@ def get_execution_adapter(name: str) -> ExecutionAdapter:
     if name == "skillsbench":
         from .skillsbench import SkillsBenchExecutionAdapter
         return SkillsBenchExecutionAdapter()
+    if name == "skilllearnbench":
+        from .skilllearnbench import SkillLearnBenchExecutionAdapter
+        return SkillLearnBenchExecutionAdapter()
     raise ValueError(f"Unsupported benchmark adapter: {name}")
 
 

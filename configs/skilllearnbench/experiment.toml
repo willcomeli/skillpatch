@@ -1,0 +1,12 @@
+# Official seed learning and evaluation on all instances; validation reuses seeds.
+tasks_dir = "/Users/willcomeli/work/skillpatch/datasets/SkillLearnBench/tasks"
+skills_dir = "/Users/willcomeli/work/skillpatch/datasets/SkillLearnBench/skills/human_authored"
+# Bind existing entrypoints as module:function, called with (job, environment).
+[handlers]
+baseline = "scripts.skilllearnbench.handlers:run_reference"
+skillpatch = "scripts.skilllearnbench.handlers:run_method"
+skillopt = "scripts.skilllearnbench.handlers:run_method"
+trace2skill = "scripts.skilllearnbench.handlers:run_method"
+evoskill = "scripts.skilllearnbench.handlers:run_method"
+initialize = "scripts.skilllearnbench.handlers:initialize_skillaligner"
+test = "scripts.skilllearnbench.handlers:run_test"

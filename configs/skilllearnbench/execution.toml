@@ -1,0 +1,23 @@
+[task]
+benchmark = "skilllearnbench"
+path = "/Users/willcomeli/work/skillpatch/datasets/SkillLearnBench/tasks/court-form-filling/court-form-filling-1"
+skill_mode = "no-skill"
+skill_condition = "baseline"
+# To evaluate skills, select one family pack with skill_mode = "with-skill":
+# skills_dir = "/Users/willcomeli/work/skillpatch/datasets/SkillLearnBench/skills/human_authored/court-form-filling"
+
+[agent]
+name = "openhands"
+# OpenAI-compatible provider prefix; the gateway receives deepseek-flash.
+model = "openai/deepseek-flash"
+
+[runtime]
+backend = "benchflow"
+bench_command = ["/Users/willcomeli/work/skillpatch/skillpatch-integration-20261118/.venvs/benchflow/bin/python", "/Users/willcomeli/work/skillpatch/skillpatch-integration-20261118/scripts/skilllearnbench/benchflow_cli.py"]
+sandbox = "docker"
+# Keep the container's root-owned init alive when BenchFlow stops agent processes
+# before verification (including after an agent timeout).
+sandbox_user = "agent"
+
+[output]
+root = "../../runs/skilllearnbench"

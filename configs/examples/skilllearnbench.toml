@@ -1,0 +1,21 @@
+[task]
+benchmark = "skilllearnbench"
+path = "/root/datasets/SkillLearnBench/tasks/court-form-filling/court-form-filling-1"
+skill_mode = "no-skill"
+skill_condition = "baseline"
+# For with-skill, set skill_mode = "with-skill" and select one family pack:
+# skills_dir = "/root/datasets/SkillLearnBench/skills/human_authored/court-form-filling"
+
+[agent]
+name = "openhands"
+model = "your-model"
+
+[runtime]
+backend = "benchflow"
+bench_command = ["bench"]
+sandbox = "docker"
+# Official task files and expected outputs use /root.
+sandbox_user = "root"
+
+[output]
+root = "../../runs"

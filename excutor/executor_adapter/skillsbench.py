@@ -59,8 +59,19 @@ def _serializable_metrics(value: Any, issues: list[str], location: str = "reward
 
 
 class SkillsBenchExecutionAdapter:
+    benchmark = "skillsbench"
+    task_document_name = "task.md"
+    required_files = ("task.md", "environment/Dockerfile", "verifier/test.sh")
+
+    def _validate_source(self, source: Path) -> None:
+        """Allow compatible benchmarks to validate their own task metadata."""
+
+    def _adapt_snapshot(self, task_dir: Path, request: RunRequest) -> dict[str, Any]:
+        """Adapt only the independent snapshot, before computing its hashes."""
+        return {}
+
     def prepare(self, request: RunRequest, destination: Path) -> PreparedTask:
-        if request.benchmark != "skillsbench":
+        if request.benchmark != self.benchmark:
             raise ValueError(f"Unsupported benchmark: {request.benchmark}")
         if request.skill_mode not in {"with-skill", "no-skill"}:
             raise ValueError(f"Unsupported skill mode: {request.skill_mode}")
@@ -68,9 +79,10 @@ class SkillsBenchExecutionAdapter:
         source = request.task_dir.expanduser().absolute()
         source_before = _tree_state(source)
         source = source.resolve()
-        for required in ("task.md", "environment/Dockerfile", "verifier/test.sh"):
+        for required in self.required_files:
             if required not in source_before[0]:
-                raise ValueError(f"SkillsBench task is missing required file: {source / required}")
+                raise ValueError(f"{self.benchmark} task is missing required file: {source / required}")
+        self._validate_source(source)
 
         target_root = destination.expanduser().absolute()
         resolved_target = target_root.resolve()
@@ -119,6 +131,7 @@ class SkillsBenchExecutionAdapter:
             if _tree_state(skill_source) != external_before or _tree_state(prepared_skills) != external_before:
                 raise ValueError("External skills source changed while preparing its snapshot; discard this run")
 
+        adaptation = self._adapt_snapshot(task_dir, request)
         file_hashes, _ = _tree_state(task_dir)
         if _tree_state(source) != source_before:
             raise ValueError("Task source changed while preparing its snapshot; discard this run")
@@ -131,12 +144,13 @@ class SkillsBenchExecutionAdapter:
         manifest_path = target_root / "manifest.json"
         write_json(manifest_path, {
             "schema_version": 1,
-            "benchmark": "skillsbench",
+            "benchmark": self.benchmark,
             "task_id": source.name,
             "source": {"task_dir": source, "file_hashes": source_before[0],
                        "task_digest": hash_manifest(source_before[0])},
             "prepared": {"task_dir": task_dir, "file_hashes": file_hashes,
                          "task_digest": task_digest},
+            **({"adaptation": adaptation} if adaptation else {}),
             "skills": {
                 "source": "external" if external_before is not None else "task_bundled",
                 "source_dir": skill_source if skill_before is not None else None,
@@ -150,8 +164,8 @@ class SkillsBenchExecutionAdapter:
             },
         })
         return PreparedTask(
-            benchmark="skillsbench", task_id=source.name, task_dir=task_dir,
-            task_document=task_dir / "task.md",
+            benchmark=self.benchmark, task_id=source.name, task_dir=task_dir,
+            task_document=task_dir / self.task_document_name,
             skills_dir=prepared_skills if requested_deployment else None,
             manifest_path=manifest_path, task_digest=task_digest,
             skill_digest=skill_digest, file_hashes=file_hashes,

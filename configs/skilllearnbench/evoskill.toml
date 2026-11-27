@@ -1,0 +1,6 @@
+# Same native loop settings as configs/alfworld/experiment.toml [evoskill].
+[evoskill]
+max_iterations = 5
+frontier_size = 3
+no_improvement_limit = 5
+score_mode = "hard"
