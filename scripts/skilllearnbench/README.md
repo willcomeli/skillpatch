@@ -27,7 +27,9 @@
 方法层不经过原有 DiagnosisAdapter、成功跳过、诊断/引用/锚点校验、
 patch schema 校验、问题数量限制、评分筛选或执行验证，也不加方法会话时限。
 底层模型 harness 仍负责进程运行、凭据处理和 JSON 报告传输。
-模型自行组织分析和 patch 字段，原始输出分别保存为 `method/analysis.json`
+生成提示词沿用原有 `status`、`reason`、`when_to_use`、`how_to_interpret`
+字段，多条补丁放在 `patches` 列表中；这是输出约定，程序不做字段校验。
+原始输出分别保存为 `method/analysis.json`
 和 `method/patches.json`。该入口止于生成；不自动接入要求标准 patch 结构的
 部署/整合/测试流程。现有六方法实验入口保持原流程。
 
