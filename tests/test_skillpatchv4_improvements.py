@@ -361,5 +361,46 @@ class V4ImprovementTests(unittest.TestCase):
         self.assertFalse(aw.replay.verify_composed_skill)
         self.assertFalse(sw.replay.verify_composed_skill)
 
+
+    def test_evidence_materials_progressive_compaction_caps_huge_bundles(self):
+        import json
+        from method.skillpatchv4.localization import evidence_materials
+        from method.skillpatchv4.schemas import (
+            AnchorEvidence, EvidencePair, RolloutTrace, TraceFeedback, TrajectoryStep, Window
+        )
+        big_obs = "X" * 20000
+        steps = tuple(
+            TrajectoryStep(
+                step_idx=i,
+                thought="T" * 1000,
+                action=f"act_{i}",
+                observation=big_obs,
+                observation_before=big_obs,
+            )
+            for i in range(1, 25)
+        )
+        fb = TraceFeedback(summary={"failed": 1})
+        tr = RolloutTrace(
+            trace_id="tr_big", task_id="t_1", task_family="fam", split="train",
+            skill_id="s", delivered_skill_sha256="sha256:0",
+            task_query="do thing", initial_observation="init", steps=steps,
+            success=False, score=0.0, termination_reason="step_limit", feedback=fb,
+            source_path="/tmp/x", source_sha256="sha256:1",
+        )
+        win = Window(trace_id="tr_big", task_id="t_1", selected_range=(1, 24),
+                     steps=steps, success=False, score=0.0, termination_reason="step_limit", feedback=fb, task_query="do thing")
+        pair = EvidencePair(
+            failed=win, successful=None, reference_type="none",
+            additional_windows=(win,), original=tr, reruns=(tr, tr), references=(tr,),
+        )
+        bundle = AnchorEvidence(anchor_id="c_01", anchor_text="core", pairs=(pair, pair, pair))
+        out = evidence_materials(bundle, 1200, max_total_chars=180000)
+        encoded = json.dumps(out, ensure_ascii=False)
+        self.assertLessEqual(len(encoded), 180000)
+        # Duplicate additional_window identical to failed should be deduped
+        self.assertEqual(len(out["pairs"][0]["additional_windows"]), 0)
+        # Redundant observation_before dropped under compaction
+        self.assertNotIn("observation_before", out["pairs"][0]["failed"]["steps"][0])
+
 if __name__ == '__main__':
     unittest.main()

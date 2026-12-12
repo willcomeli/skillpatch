@@ -25,17 +25,117 @@ def compact_trace(trace, max_obs_chars):
     return data
 
 
-def evidence_materials(bundle, max_obs_chars):
-    """Same grounded evidence for induction, case proposal, calibration and replay revision."""
+def _shorten_text(value, limit):
+    if value is None or len(value) <= limit:
+        return value
+    half = max(limit // 2, 1)
+    return value[:half] + f' [TRUNCATED: original {len(value)} chars; omitted middle] ' + value[-half:]
+
+
+def _trim_step_fields(steps, obs_limit, *, drop_obs_before=False, thought_limit=None):
+    for step in steps:
+        if drop_obs_before:
+            step.pop('observation_before', None)
+            step.pop('observation_before_truncated', None)
+        elif 'observation_before' in step:
+            orig = step['observation_before']
+            step['observation_before'] = _shorten_text(orig, obs_limit)
+            step['observation_before_truncated'] = orig is not None and step['observation_before'] != orig
+        if 'observation' in step:
+            orig = step['observation']
+            step['observation'] = _shorten_text(orig, obs_limit)
+            step['observation_truncated'] = orig is not None and step['observation'] != orig
+        if thought_limit is not None:
+            for field in ('thought', 'action'):
+                if field in step and step[field] is not None:
+                    step[field] = _shorten_text(step[field], thought_limit)
+
+
+def _summarize_background_trace(trace_dict, obs_limit, keep_head=2, keep_tail=6):
+    if not trace_dict:
+        return trace_dict
+    steps = trace_dict.get('steps') or []
+    if len(steps) > keep_head + keep_tail:
+        omitted = len(steps) - keep_head - keep_tail
+        trace_dict['steps'] = steps[:keep_head] + steps[-keep_tail:]
+        trace_dict['steps_omitted_middle'] = omitted
+    if 'initial_observation' in trace_dict:
+        trace_dict['initial_observation'] = _shorten_text(trace_dict['initial_observation'], obs_limit)
+    _trim_step_fields(trace_dict.get('steps') or [], obs_limit, drop_obs_before=True, thought_limit=obs_limit)
+    return trace_dict
+
+
+def _dedupe_additional_windows(pair):
+    seen = set()
+    for primary in (pair.get('failed'), pair.get('successful')):
+        if primary:
+            seen.add((primary.get('trace_id'), tuple(primary.get('selected_range') or ())))
+    kept = []
+    for win in pair.get('additional_windows') or []:
+        key = (win.get('trace_id'), tuple(win.get('selected_range') or ()))
+        if key not in seen:
+            seen.add(key)
+            kept.append(win)
+    pair['additional_windows'] = kept
+
+
+def evidence_materials(bundle, max_obs_chars, max_total_chars=180000):
+    """Same grounded evidence for induction, case proposal, calibration and replay revision.
+
+    Applies progressive compaction only when serialized evidence exceeds max_total_chars
+    so multi-task bundles with long tool outputs stay safely inside LLM gateway limits.
+    """
+    import json
+
     data = bundle.model_dump(mode='json')
     for pair, saved in zip(data['pairs'], bundle.pairs):
         pair['original'] = compact_trace(saved.original, max_obs_chars) if saved.original else None
         pair['reruns'] = [compact_trace(t, max_obs_chars) for t in saved.reruns]
         pair['references'] = [compact_trace(t, max_obs_chars) for t in saved.references]
-        # Selected windows retain full observations, including anything hidden in the overview.
+        _dedupe_additional_windows(pair)
+        # Selected windows retain full observations unless total payload exceeds max_total_chars.
         for window in [pair['failed'], pair['successful'], *pair['additional_windows']]:
             if window:
                 window['feedback'].pop('source_path', None)
+
+    def payload_size():
+        return len(json.dumps(data, ensure_ascii=False))
+
+    if payload_size() <= max_total_chars:
+        return data
+
+    # Level 1: drop redundant observation_before (already present as prior step's observation)
+    # and cap oversized single-step window observations/thoughts.
+    win_cap = max(max_obs_chars * 2, 2400)
+    for pair in data['pairs']:
+        for tr in [pair['original'], *pair['reruns'], *pair['references']]:
+            if tr:
+                _trim_step_fields(tr.get('steps') or [], max_obs_chars, drop_obs_before=True, thought_limit=win_cap)
+        for window in [pair['failed'], pair['successful'], *pair['additional_windows']]:
+            if window:
+                _trim_step_fields(window.get('steps') or [], win_cap, drop_obs_before=True, thought_limit=win_cap)
+    if payload_size() <= max_total_chars:
+        return data
+
+    # Level 2: keep localized windows intact, summarize full background traces to head+tail steps.
+    for pair in data['pairs']:
+        pair['original'] = _summarize_background_trace(pair['original'], max_obs_chars)
+        pair['reruns'] = [_summarize_background_trace(t, max_obs_chars) for t in pair['reruns']]
+        pair['references'] = [_summarize_background_trace(t, max_obs_chars) for t in pair['references']]
+    if payload_size() <= max_total_chars:
+        return data
+
+    # Level 3: progressively tighten per-step caps until safely under max_total_chars.
+    for cap in (max_obs_chars, 600, 300, 160):
+        for pair in data['pairs']:
+            pair['original'] = _summarize_background_trace(pair['original'], cap, keep_head=1, keep_tail=3)
+            pair['reruns'] = [_summarize_background_trace(t, cap, keep_head=1, keep_tail=3) for t in pair['reruns'][:1]]
+            pair['references'] = [_summarize_background_trace(t, cap, keep_head=1, keep_tail=3) for t in pair['references'][:1]]
+            for window in [pair['failed'], pair['successful'], *pair['additional_windows']]:
+                if window:
+                    _trim_step_fields(window.get('steps') or [], cap, drop_obs_before=True, thought_limit=cap)
+        if payload_size() <= max_total_chars:
+            break
     return data
 
 
