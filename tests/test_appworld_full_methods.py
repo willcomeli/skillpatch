@@ -29,7 +29,7 @@ class AppWorldFullMethodTests(unittest.TestCase):
         self.configs = prepare_method_configs(self.inputs, profile='experiment')
 
     def unchanged_train(self, manifest, initial_skill, output, environment, *, emit_candidate=False, **kwargs):
-        from method_input_adapters.skillopt.adapter import SharedExecutionAdapter
+        from method.skillopt.adapter import SharedExecutionAdapter
 
         output = Path(output)
         output.mkdir()
@@ -69,14 +69,62 @@ class AppWorldFullMethodTests(unittest.TestCase):
 
     def invoke_skillopt(self, *, train=None, name='skillopt', profile='experiment'):
         (self.root / name).mkdir()
-        with patch('method_input_adapters.skillopt.training.train', side_effect=train or self.fake_train):
+        with patch('method.skillopt.pipeline.train', side_effect=train or self.fake_train):
             return run_skillopt(self.inputs, self.configs, self.root / name, self.environment, profile=profile)
 
     def invoke_trace2skill(self, *, evolve=None, name='trace2skill', profile='experiment'):
         (self.root / name).mkdir()
-        with patch('method_input_adapters.trace2skill.evolution.evolve', side_effect=evolve or self.fake_evolve):
+        with patch('method.trace2skill.pipeline.evolve', side_effect=evolve or self.fake_evolve):
             return run_trace2skill(self.inputs, self.configs, self.root / name, self.environment,
                                   max_output_tokens=8192, profile=profile)
+
+
+    def test_multi_epoch_config_does_not_force_one_epoch(self):
+        import yaml
+        for epochs in (3, 5):
+            with self.subTest(epochs=epochs):
+                folder = self.root / f"configs-{epochs}"
+                folder.mkdir()
+                config = folder / "execution.toml"
+                config.write_text(self.inputs["execution_config"].read_text())
+                configs = prepare_method_configs({**self.inputs, "execution_config": config},
+                                                 profile="experiment", skillopt_epochs=epochs)
+                data = yaml.safe_load(configs["skillopt"].read_text())
+                self.assertEqual(data["train"]["num_epochs"], epochs)
+                self.assertEqual(data["train"]["batch_size"], len(self.inputs["train_entries"]))
+                self.assertTrue(data["evaluation"]["use_gate"])
+                self.assertFalse(data["evaluation"]["eval_test"])
+
+    def test_multi_epoch_exports_earlier_best_instead_of_last_rejected_candidate(self):
+        from method.skillopt.adapter import SharedExecutionAdapter
+
+        def optimize(manifest, initial_skill, output, environment, **kwargs):
+            self.fake_train(manifest, initial_skill, output, environment, **kwargs)
+            output = Path(output)
+            first = (output / "steps/step_0001/candidate_skill.md").read_text()
+            (output / "best_skill.md").write_text(first)
+            write_json(output / "steps/step_0001/step_record.json", {"action": "accept_new_best"})
+            entries = load_tasks(manifest)
+            adapter = SharedExecutionAdapter(entries, SharedExecutorBridge(environment))
+            validation = [entry for entry in entries if entry["split"] == "val"]
+            history = [{"step": 1, "epoch": 1, "action": "accept_new_best"}]
+            for epoch in (2, 3):
+                step = output / f"steps/step_{epoch:04d}"
+                text = Path(initial_skill).read_text() + f"\nLater rejected candidate {epoch}."
+                adapter.rollout(validation, text, step / "selection_eval")
+                (step / "candidate_skill.md").write_text(text)
+                write_json(step / "step_record.json", {"action": "reject"})
+                history.append({"step": epoch, "epoch": epoch, "action": "reject"})
+            write_json(output / "history.json", history)
+            return {"config": {"num_epochs": 3}, "epoch_stats": history}
+
+        result = self.invoke_skillopt(train=optimize)
+        selected = Path(result["selected_skill"]).read_text()
+        last = (self.root / "skillopt/optimization/steps/step_0003/candidate_skill.md").read_text()
+        self.assertNotEqual(selected, last)
+        self.assertEqual(len(result["validation"]), 4)
+        for row in result["selected_source_evaluation"]["results"]:
+            self.assertEqual(self.read(row["archive"])["retrieved_memory_text"], selected)
 
     def test_experiment_configuration_uses_one_shared_batch_and_small_reflection_groups(self):
         import yaml
@@ -130,7 +178,7 @@ class AppWorldFullMethodTests(unittest.TestCase):
         def train(manifest, initial_skill, output, environment, **kwargs):
             summary = self.unchanged_train(manifest, initial_skill, output, environment,
                                            emit_candidate=True, **kwargs)
-            from method_input_adapters.skillopt.adapter import SharedExecutionAdapter
+            from method.skillopt.adapter import SharedExecutionAdapter
             entries = [row for row in load_tasks(manifest) if row['split'] == 'val']
             adapter = SharedExecutionAdapter(entries, SharedExecutorBridge(environment))
             adapter.rollout(entries, Path(initial_skill).read_text(),

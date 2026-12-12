@@ -1,0 +1,142 @@
+{
+  "schema_version": 1,
+  "entries": [
+    {
+      "id": "scienceworld-initial",
+      "benchmark": "scienceworld",
+      "method": "vanilla",
+      "destination": "scienceworld/initial",
+      "kind": "initial",
+      "status": "evaluated",
+      "patch_count": 0,
+      "base_skill_sha256": "sha256:67c7599b06e59977246fde7a030878efd851c0f24a5778e15809e1cc1da8fb32",
+      "evaluation": {
+        "split": "test",
+        "source": "runs/scienceworld/20261108-192240-train-pJTJ5L/final-eval-20261112T105513Z-2023358/initial/test/result.json",
+        "source_sha256": "sha256:33a2c3d0f7a60896b8ef03ad26616a4c3236e9cb2c451035f7438ec918b054aa",
+        "count": 211,
+        "success": 130,
+        "success_rate": 0.6161137440758294,
+        "mean_score": 0.7383412322274882
+      },
+      "sources": {
+        "skill": {
+          "path": "method/eviskill/skills/scienceworld_initial.md",
+          "sha256": "sha256:67c7599b06e59977246fde7a030878efd851c0f24a5778e15809e1cc1da8fb32"
+        }
+      },
+      "artifact_hashes": {
+        "SKILL.md": "sha256:67c7599b06e59977246fde7a030878efd851c0f24a5778e15809e1cc1da8fb32"
+      }
+    },
+    {
+      "id": "scienceworld-standard-20261112",
+      "benchmark": "scienceworld",
+      "method": "skillpatch",
+      "induction": "standard",
+      "initial_id": "scienceworld-initial",
+      "destination": "scienceworld/versions/standard-20261112",
+      "kind": "patched",
+      "status": "evaluated",
+      "patch_count": 10,
+      "patch_schema_version": 1,
+      "base_skill_sha256": "sha256:67c7599b06e59977246fde7a030878efd851c0f24a5778e15809e1cc1da8fb32",
+      "bundle_digest": "sha256:6e3c1fe4eea587c6502e73c0d07eb652c74f3117685af92a2e84a8b1abdb7d10",
+      "stage3_status": "candidate",
+      "source_candidate_count": 29,
+      "evaluation": {
+        "split": "test",
+        "source": "runs/scienceworld/20261108-192240-train-pJTJ5L/final-eval-20261112T105513Z-2023358/patched/test/result.json",
+        "source_sha256": "sha256:77a3775c3a79e29433fbb8d00cfd881d09744abe140d99b70b85fdc112c8bc91",
+        "count": 211,
+        "success": 148,
+        "success_rate": 0.7014218009478673,
+        "mean_score": 0.8023222748815165
+      },
+      "sources": {
+        "bundle": {
+          "path": "runs/scienceworld/20261108-192240-train-pJTJ5L/stage3-batch-gpt56-sol-20261112T092414Z-1034871/candidate_skill",
+          "files": {
+            "SKILL.md": "sha256:67c7599b06e59977246fde7a030878efd851c0f24a5778e15809e1cc1da8fb32",
+            "SKILL_PATCHES.json": "sha256:e1725a74292db7bb8a7bd4e355cfe5e5a5e3ebb0344dae2371d0ced70c571e00",
+            "SKILL_PATCHES.md": "sha256:5577b341dd1e10ae0d2bfcaaf0db2c4aa1409cca7624af31c553ff5a653786e4"
+          }
+        },
+        "receipt": {
+          "path": "runs/scienceworld/20261108-192240-train-pJTJ5L/stage3-batch-gpt56-sol-20261112T092414Z-1034871/bundle_receipt.json",
+          "sha256": "sha256:8291e1042620690263248f4135ec23e4509242d73f2821da07669e31ada797bf"
+        }
+      },
+      "artifact_hashes": {
+        "bundle/SKILL.md": "sha256:67c7599b06e59977246fde7a030878efd851c0f24a5778e15809e1cc1da8fb32",
+        "bundle/SKILL_PATCHES.json": "sha256:e1725a74292db7bb8a7bd4e355cfe5e5a5e3ebb0344dae2371d0ced70c571e00",
+        "bundle/SKILL_PATCHES.md": "sha256:5577b341dd1e10ae0d2bfcaaf0db2c4aa1409cca7624af31c553ff5a653786e4",
+        "effective_skill.md": "sha256:2a352e1624c48d0361b94c3252c0191256f1937255dff83c56ffb7414d50d006"
+      }
+    },
+    {
+      "id": "scienceworld-boundary-aware-20261112",
+      "benchmark": "scienceworld",
+      "method": "skillpatch",
+      "induction": "boundary-aware",
+      "initial_id": "scienceworld-initial",
+      "destination": "scienceworld/versions/boundary-aware-20261112",
+      "kind": "patched",
+      "status": "evaluated",
+      "patch_count": 14,
+      "patch_schema_version": 2,
+      "base_skill_sha256": "sha256:67c7599b06e59977246fde7a030878efd851c0f24a5778e15809e1cc1da8fb32",
+      "bundle_digest": "sha256:e5c150f19a245c9cf591c8a3fd70327bb6d630e46b63f2a5129c11ebb88ec0a5",
+      "stage3_status": "candidate",
+      "source_candidate_count": 29,
+      "evaluation": {
+        "split": "test",
+        "source": "runs/scienceworld/boundary-aware-eval-20261112T155556Z-zjkm04yy/evaluation/patched/test/result.json",
+        "source_sha256": "sha256:6a130013260a60ac956c2cc9260bb78f47e0fbe859599ba0f27d5421e3319204",
+        "count": 211,
+        "success": 152,
+        "success_rate": 0.7203791469194313,
+        "mean_score": 0.8420379146919431
+      },
+      "sources": {
+        "bundle": {
+          "path": "runs/scienceworld/boundary-aware-eval-20261112T155556Z-zjkm04yy/stage3/candidate_skill",
+          "files": {
+            "SKILL.md": "sha256:67c7599b06e59977246fde7a030878efd851c0f24a5778e15809e1cc1da8fb32",
+            "SKILL_PATCHES.json": "sha256:2f02778fd89fe8815bb47a66390d04cbe5791c3bdeab416fbf33e50ff1c7132f",
+            "SKILL_PATCHES.md": "sha256:c68633d1814bb8120346fb45d4a0fcef0c3c4d954b1f5754a0996f83159a0b76"
+          }
+        },
+        "receipt": {
+          "path": "runs/scienceworld/boundary-aware-eval-20261112T155556Z-zjkm04yy/stage3/bundle_receipt.json",
+          "sha256": "sha256:9e517ff5fdd0b71b52a216dad7cd316f50de376134146e936bd355190305c8d8"
+        }
+      },
+      "artifact_hashes": {
+        "bundle/SKILL.md": "sha256:67c7599b06e59977246fde7a030878efd851c0f24a5778e15809e1cc1da8fb32",
+        "bundle/SKILL_PATCHES.json": "sha256:2f02778fd89fe8815bb47a66390d04cbe5791c3bdeab416fbf33e50ff1c7132f",
+        "bundle/SKILL_PATCHES.md": "sha256:c68633d1814bb8120346fb45d4a0fcef0c3c4d954b1f5754a0996f83159a0b76",
+        "effective_skill.md": "sha256:13cbbbb85ad5ae157e37b632007487128b9b34cfdce2b4f6910403ea7c329ba2"
+      }
+    },
+    {
+      "id": "appworld-initial",
+      "benchmark": "appworld",
+      "method": "vanilla",
+      "destination": "appworld/initial",
+      "kind": "initial",
+      "status": "initial",
+      "patch_count": 0,
+      "base_skill_sha256": "sha256:f25021a67ae7700798b5dad59d301b502852a03cd7b3eea435654ab23a7e3435",
+      "sources": {
+        "skill": {
+          "path": "method/eviskill/skills/appworld_initial.md",
+          "sha256": "sha256:f25021a67ae7700798b5dad59d301b502852a03cd7b3eea435654ab23a7e3435"
+        }
+      },
+      "artifact_hashes": {
+        "SKILL.md": "sha256:f25021a67ae7700798b5dad59d301b502852a03cd7b3eea435654ab23a7e3435"
+      }
+    }
+  ]
+}

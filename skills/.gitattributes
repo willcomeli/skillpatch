@@ -1,0 +1,3 @@
+# Preserve byte-level digests of exported Skill assets across checkouts.
+*.md -text
+*.json -text

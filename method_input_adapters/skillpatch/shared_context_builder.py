@@ -30,7 +30,7 @@ def read_native_record(path: Path) -> tuple[Path, dict]:
 def _digest(text: str) -> str:
     return "sha256:" + hashlib.sha256(text.encode("utf-8")).hexdigest()
 
-
+# 把轨迹构建成DiagnosisContext，包含问题、技能、轨迹、反馈等信息
 def build_native_context(path: Path, benchmark: str) -> DiagnosisContext:
     path, record = read_native_record(path)
     if record.get("dataset") != benchmark:

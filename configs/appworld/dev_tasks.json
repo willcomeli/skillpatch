@@ -1,0 +1,401 @@
+[
+  {
+    "dataset": "appworld",
+    "task_id": "50e1ac9_1",
+    "task_family": "50e1ac9",
+    "variant": 1,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "50e1ac9_2",
+    "task_family": "50e1ac9",
+    "variant": 2,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "50e1ac9_3",
+    "task_family": "50e1ac9",
+    "variant": 3,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "fac291d_1",
+    "task_family": "fac291d",
+    "variant": 1,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "fac291d_2",
+    "task_family": "fac291d",
+    "variant": 2,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "fac291d_3",
+    "task_family": "fac291d",
+    "variant": 3,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "530b157_1",
+    "task_family": "530b157",
+    "variant": 1,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "530b157_2",
+    "task_family": "530b157",
+    "variant": 2,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "530b157_3",
+    "task_family": "530b157",
+    "variant": 3,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "4ec8de5_1",
+    "task_family": "4ec8de5",
+    "variant": 1,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "4ec8de5_2",
+    "task_family": "4ec8de5",
+    "variant": 2,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "4ec8de5_3",
+    "task_family": "4ec8de5",
+    "variant": 3,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "b119b1f_1",
+    "task_family": "b119b1f",
+    "variant": 1,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "b119b1f_2",
+    "task_family": "b119b1f",
+    "variant": 2,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "b119b1f_3",
+    "task_family": "b119b1f",
+    "variant": 3,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "d4e9306_1",
+    "task_family": "d4e9306",
+    "variant": 1,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "d4e9306_2",
+    "task_family": "d4e9306",
+    "variant": 2,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "d4e9306_3",
+    "task_family": "d4e9306",
+    "variant": 3,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "0d8a4ee_1",
+    "task_family": "0d8a4ee",
+    "variant": 1,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "0d8a4ee_2",
+    "task_family": "0d8a4ee",
+    "variant": 2,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "0d8a4ee_3",
+    "task_family": "0d8a4ee",
+    "variant": 3,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "37a8675_1",
+    "task_family": "37a8675",
+    "variant": 1,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "37a8675_2",
+    "task_family": "37a8675",
+    "variant": 2,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "37a8675_3",
+    "task_family": "37a8675",
+    "variant": 3,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "3ab5b8b_1",
+    "task_family": "3ab5b8b",
+    "variant": 1,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "3ab5b8b_2",
+    "task_family": "3ab5b8b",
+    "variant": 2,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "3ab5b8b_3",
+    "task_family": "3ab5b8b",
+    "variant": 3,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "df61dc5_1",
+    "task_family": "df61dc5",
+    "variant": 1,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "df61dc5_2",
+    "task_family": "df61dc5",
+    "variant": 2,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "df61dc5_3",
+    "task_family": "df61dc5",
+    "variant": 3,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "383cbac_1",
+    "task_family": "383cbac",
+    "variant": 1,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "383cbac_2",
+    "task_family": "383cbac",
+    "variant": 2,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "383cbac_3",
+    "task_family": "383cbac",
+    "variant": 3,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "23cf851_1",
+    "task_family": "23cf851",
+    "variant": 1,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "23cf851_2",
+    "task_family": "23cf851",
+    "variant": 2,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "23cf851_3",
+    "task_family": "23cf851",
+    "variant": 3,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "57c3486_1",
+    "task_family": "57c3486",
+    "variant": 1,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "57c3486_2",
+    "task_family": "57c3486",
+    "variant": 2,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "57c3486_3",
+    "task_family": "57c3486",
+    "variant": 3,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "68ee2c9_1",
+    "task_family": "68ee2c9",
+    "variant": 1,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "68ee2c9_2",
+    "task_family": "68ee2c9",
+    "variant": 2,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "68ee2c9_3",
+    "task_family": "68ee2c9",
+    "variant": 3,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "6bdbc26_1",
+    "task_family": "6bdbc26",
+    "variant": 1,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "6bdbc26_2",
+    "task_family": "6bdbc26",
+    "variant": 2,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "6bdbc26_3",
+    "task_family": "6bdbc26",
+    "variant": 3,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "6171bbc_1",
+    "task_family": "6171bbc",
+    "variant": 1,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "6171bbc_2",
+    "task_family": "6171bbc",
+    "variant": 2,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "6171bbc_3",
+    "task_family": "6171bbc",
+    "variant": 3,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "6c2c621_1",
+    "task_family": "6c2c621",
+    "variant": 1,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "6c2c621_2",
+    "task_family": "6c2c621",
+    "variant": 2,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "6c2c621_3",
+    "task_family": "6c2c621",
+    "variant": 3,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "396c5a2_1",
+    "task_family": "396c5a2",
+    "variant": 1,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "396c5a2_2",
+    "task_family": "396c5a2",
+    "variant": 2,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "396c5a2_3",
+    "task_family": "396c5a2",
+    "variant": 3,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "4fab96f_1",
+    "task_family": "4fab96f",
+    "variant": 1,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "4fab96f_2",
+    "task_family": "4fab96f",
+    "variant": 2,
+    "split": "dev"
+  },
+  {
+    "dataset": "appworld",
+    "task_id": "4fab96f_3",
+    "task_family": "4fab96f",
+    "variant": 3,
+    "split": "dev"
+  }
+]

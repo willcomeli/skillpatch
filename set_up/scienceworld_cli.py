@@ -20,6 +20,8 @@ from set_up.scienceworld_evolution import diagnose_training, evolve, generation_
 
 def add_commands(parser, *, supervisor):
     commands = parser.add_subparsers(dest="scienceworld_command", required=True)
+    from method.skillpatchv4.cli import add_command as add_v4_command
+    add_v4_command(commands, "scienceworld")
     definitions = (
         ("describe", "Show the resolved models, prompts and task manifests"),
         ("collect", "Collect or resume unpatched train trajectories"),
@@ -34,6 +36,8 @@ def add_commands(parser, *, supervisor):
             command.add_argument("--vanilla", type=Path, help="Original-Skill evaluation root")
             command.add_argument("--standard", type=Path, help="Standard SkillPatch evaluation root")
             command.add_argument("--boundary-aware", type=Path, help="Boundary-Aware evaluation root")
+            command.add_argument("--skillopt", type=Path, help="SkillOpt full-Skill evaluation root")
+            command.add_argument("--trace2skill", type=Path, help="Trace2Skill full-Skill evaluation root")
             command.add_argument("--output", required=True, type=Path, help="Comparison JSON file")
             command.set_defaults(handler=run)
             continue
@@ -63,12 +67,18 @@ def add_commands(parser, *, supervisor):
             command.add_argument("--issues", type=Path, required=True,
                                  help="Stage 1 issues.json or an existing Stage 2 source plan")
             command.add_argument("--induction", choices=INDUCTIONS, default="standard")
+            command.add_argument("--stop-after", choices=("stage2", "stage3"), default="stage3",
+                                 help="Stop after candidate generation or continue to consolidation")
+            command.add_argument("--prepare-only", action="store_true",
+                                 help="Validate inputs and freeze the plan without model requests")
         elif name == "evaluate":
             command.add_argument("--stage3-run", type=Path, help="Stage 3 bundle directory; omit for Vanilla")
             command.add_argument("--phase", choices=("replay", "test", "both"),
                                  help="Default: test for Vanilla; replay and test with a bundle")
         command.set_defaults(handler=run)
     supervisor(commands.add_parser("supervise", help="Keep evaluation running and save progress"))
+    from set_up.scienceworld_baselines import add_command
+    add_command(commands)
 
 
 def experiment_inputs(args):
@@ -137,6 +147,8 @@ def run(args):
                 for name, folder, variant in (
                     ("vanilla", args.vanilla, "initial"), ("standard", args.standard, "patched"),
                     ("boundary-aware", args.boundary_aware, "patched"),
+                    ("skillopt", getattr(args, "skillopt", None), "baseline"),
+                    ("trace2skill", getattr(args, "trace2skill", None), "baseline"),
                 ) if folder is not None
             }
             report = compare_test_runs(runs, args.output)
@@ -165,9 +177,12 @@ def run(args):
                                          args.test_manifest, evolution_env, execution_env, workers=args.workers)
             print(f"Stage 1 issues: {manifest}", flush=True)
         elif command == "evolve":
-            stage3 = evolve(args.output, args.issues, args.config, args.evolution_config, args.test_manifest,
-                            evolution_env, execution_env, induction=args.induction, workers=args.workers)
-            print(f"Stage 3 bundle: {stage3}", flush=True)
+            destination = evolve(args.output, args.issues, args.config, args.evolution_config, args.test_manifest,
+                                 evolution_env, execution_env, induction=args.induction, workers=args.workers,
+                                 stop_after=args.stop_after, prepare_only=args.prepare_only)
+            label = ("Prepared" if args.prepare_only else
+                     "Stage 2 candidates" if args.stop_after == "stage2" else "Stage 3 bundle")
+            print(f"{label}: {destination}", flush=True)
         elif command == "evaluate":
             variant = "patched" if args.stage3_run else "initial"
             phases = None if args.phase is None else ("replay", "test") if args.phase == "both" else (args.phase,)

@@ -10,14 +10,16 @@ set_up/                 配置和数据集工作流
 scripts/                用 CLI 编排实验
 data/scienceworld/      分集、来源和重建代码
 excutor/                四个数据集的共享执行器及 Skill/补丁交付
-method_input_adapters/  SkillPatch、SkillOpt、Trace2Skill 输入适配
+method_input_adapters/  SkillPatch 输入适配、基线共享存档与执行桥
 method/skillpatch/      诊断、普通和 Boundary-Aware 补丁生成、整合及验证
-method/trace2skill/     Trace2Skill 源码快照
-method/skillopt/        SkillOpt 固定版本子模块
+method/trace2skill/     Trace2Skill 分析与演化适配
+method/skillopt/        SkillOpt 训练与环境适配
+third_party/           SkillOpt、Trace2Skill 固定版本上游子模块
 method/eviskill/        EviSkill 源码快照
 harness/                公共 AgentClient、OpenHands/Codex 子模块和本地补丁
 prompts/                方法提示词、ScienceWorld 动作提示词和执行提示增强
 configs/                配置样例
+skills/                 初始 Skill、冻结版本、完整阅读版和来源索引
 tests/                  工程测试
 context.py              SkillPatch 诊断上下文呈现和摘要
 ```
@@ -33,11 +35,14 @@ git clone --recurse-submodules https://github.com/willcomeli/skillpatch.git
 cd skillpatch
 uv venv .venvs/methods --python 3.12
 uv pip install --python .venvs/methods/bin/python -r method_input_adapters/requirements.lock.txt
-uv pip install --python .venvs/methods/bin/python --no-deps -e ./method/skillopt
+uv pip install --python .venvs/methods/bin/python --no-deps -e ./third_party/skillopt
 .venvs/methods/bin/python -m unittest discover -s tests -q
 ```
 
-已有克隆可执行 `git submodule update --init --recursive`。OpenHands、Codex 和 SkillOpt 固定在 Git 子模块记录的提交，仓库地址见 `.gitmodules`；来源信息另见 `harness/sources.json`、`method/SOURCES.json` 和执行器的 `SOURCE` 文件。
+已有克隆可执行 `git submodule update --init --recursive`。OpenHands、Codex、SkillOpt 和 Trace2Skill 固定在 Git 子模块记录的提交，仓库地址见 `.gitmodules`；来源信息另见 `harness/sources.json`、`method/SOURCES.json` 和执行器的 `SOURCE` 文件。
+
+Skill 文件的统一阅读入口见 [skills/README.md](skills/README.md)，可用 `python -m scripts.export_skills --check` 核验导出的版本。AppWorld 的三组实验步骤见 [运行计划](scripts/appworld/THREE_VARIANTS.md)。
+AppWorld 已有共享 Stage 1/双策略 Stage 2 后，使用 scripts/appworld/evaluate_three_variants.sh RUN_ROOT 继续 Stage 3，并行运行 Vanilla、普通版、Boundary-Aware 的相同 test_normal，再汇总配对结果。评测只消费最终整合包，支持逐任务断点恢复。
 
 ## 命令入口
 
@@ -53,6 +58,8 @@ uv pip install --python .venvs/methods/bin/python --no-deps -e ./method/skillopt
 
 `prepare`、`run` 根据执行 TOML 的 `task.benchmark` 分流到 ScienceWorld、AppWorld、SkillsBench 或 ALFWorld。单条 SkillPatch 操作使用 `stage1`、`stage2`、`stage3`，再按数据集执行验证。
 
+ScienceWorld 和 AppWorld 的批量 evolve 共用 method/skillpatch/patch_generation/batch.py 与 patch_consolidation/batch.py；各数据集的来源校验和 CLI 编排位于 set_up/*_evolution.py。--stop-after stage2 只生成候选，默认执行到 Stage 3；--prepare-only 只校验并冻结计划。方法调用链见 [方法目录说明](method/skillpatch/README.md)。
+
 ScienceWorld 从采轨迹到评测的自动脚本如下。三组共享执行设置，两个打补丁策略共享 Stage 1 索引。
 
 ```bash
@@ -62,6 +69,8 @@ scripts/scienceworld/run.sh runs/scienceworld/reproduction --method all
 `appworld experiment` 和 `skillsbench experiment` 按各自的任务协议运行所选对比方法，也可以用 `baselines` 调用 SkillOpt、Trace2Skill 的导出或演化命令。各入口复用现有执行和方法适配层。
 
 先修改 `configs/` 中的数据集、执行器和模型路径。部分配置记录了原开发机的绝对路径，不能直接当作新机器配置。密钥通过环境变量或仓库外的 `--env-file` 提供。
+
+方法实现与上游源码的边界见 [method/README.md](method/README.md)，基线安装和固定版本见 [third_party/README.md](third_party/README.md)。
 
 具体输入、任务清单和命令参数见 [方法输入适配说明](method_input_adapters/README.md) 与 [执行配置说明](set_up/README.md)。
 

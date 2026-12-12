@@ -1,0 +1,45 @@
+{
+  "id": "scienceworld-boundary-aware-20261112",
+  "benchmark": "scienceworld",
+  "method": "skillpatch",
+  "induction": "boundary-aware",
+  "initial_id": "scienceworld-initial",
+  "destination": "scienceworld/versions/boundary-aware-20261112",
+  "kind": "patched",
+  "status": "evaluated",
+  "patch_count": 14,
+  "patch_schema_version": 2,
+  "base_skill_sha256": "sha256:67c7599b06e59977246fde7a030878efd851c0f24a5778e15809e1cc1da8fb32",
+  "bundle_digest": "sha256:e5c150f19a245c9cf591c8a3fd70327bb6d630e46b63f2a5129c11ebb88ec0a5",
+  "stage3_status": "candidate",
+  "source_candidate_count": 29,
+  "evaluation": {
+    "split": "test",
+    "source": "runs/scienceworld/boundary-aware-eval-20261112T155556Z-zjkm04yy/evaluation/patched/test/result.json",
+    "source_sha256": "sha256:6a130013260a60ac956c2cc9260bb78f47e0fbe859599ba0f27d5421e3319204",
+    "count": 211,
+    "success": 152,
+    "success_rate": 0.7203791469194313,
+    "mean_score": 0.8420379146919431
+  },
+  "sources": {
+    "bundle": {
+      "path": "runs/scienceworld/boundary-aware-eval-20261112T155556Z-zjkm04yy/stage3/candidate_skill",
+      "files": {
+        "SKILL.md": "sha256:67c7599b06e59977246fde7a030878efd851c0f24a5778e15809e1cc1da8fb32",
+        "SKILL_PATCHES.json": "sha256:2f02778fd89fe8815bb47a66390d04cbe5791c3bdeab416fbf33e50ff1c7132f",
+        "SKILL_PATCHES.md": "sha256:c68633d1814bb8120346fb45d4a0fcef0c3c4d954b1f5754a0996f83159a0b76"
+      }
+    },
+    "receipt": {
+      "path": "runs/scienceworld/boundary-aware-eval-20261112T155556Z-zjkm04yy/stage3/bundle_receipt.json",
+      "sha256": "sha256:9e517ff5fdd0b71b52a216dad7cd316f50de376134146e936bd355190305c8d8"
+    }
+  },
+  "artifact_hashes": {
+    "bundle/SKILL.md": "sha256:67c7599b06e59977246fde7a030878efd851c0f24a5778e15809e1cc1da8fb32",
+    "bundle/SKILL_PATCHES.json": "sha256:2f02778fd89fe8815bb47a66390d04cbe5791c3bdeab416fbf33e50ff1c7132f",
+    "bundle/SKILL_PATCHES.md": "sha256:c68633d1814bb8120346fb45d4a0fcef0c3c4d954b1f5754a0996f83159a0b76",
+    "effective_skill.md": "sha256:13cbbbb85ad5ae157e37b632007487128b9b34cfdce2b4f6910403ea7c329ba2"
+  }
+}

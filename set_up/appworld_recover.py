@@ -171,7 +171,7 @@ def run(source, output, environment, *, prepare_only=False, test_splits=('test_n
                 if opt_result['status'] != 'completed' or sha256_file(best) != opt_result['sha256']:
                     raise ValueError('Selected SkillOpt artifact changed')
             else:
-                from method_input_adapters.skillopt.training import train
+                from method.skillopt.pipeline import train
                 optimizer, optimizer_environment = method_optimizer(
                     {'optimizer': folder / 'optimizer.json'}, native, environment)
                 attempt = output / 'skillopt' / ('optimization-' + uuid4().hex)
@@ -179,7 +179,7 @@ def run(source, output, environment, *, prepare_only=False, test_splits=('test_n
                 log_path.parent.mkdir(parents=True, exist_ok=True)
                 save(phase='skillopt_optimization', skillopt_attempt=str(attempt), skillopt_log=str(log_path))
                 with log_path.open('w', buffering=1) as log, redirect_stdout(log), redirect_stderr(log), \
-                     patch('method_input_adapters.skillopt.training.SharedExecutorBridge', return_value=bridge):
+                     patch('method.skillopt.pipeline.SharedExecutorBridge', return_value=bridge):
                     summary = train(inputs['method_manifest'], inputs['initial_skill'], attempt, optimizer_environment,
                         config=folder / 'skillopt.yaml', model=optimizer.model, api_key_env=optimizer.api_key_env,
                         base_url_env=optimizer.base_url_env, frozen_trajectory_manifest=manifest_path)

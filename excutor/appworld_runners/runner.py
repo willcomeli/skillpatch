@@ -479,12 +479,16 @@ class RemoteAppWorldEnv:
         )
 
     def evaluate(self, *, include_requirement_labels: bool = False):
+        self.training_evaluation_feedback = []
         if not self.active_task_id:
             return False, {"num_tests": 0, "passed_tests": 0, "failed_tests": 0}, []
         output = self._post(
             "/evaluate",
             {"task_id": self.active_task_id, "suppress_errors": True, "report": False},
         )
+        if include_requirement_labels:
+            from .feedback import training_checks
+            self.training_evaluation_feedback = training_checks(output)
         return sanitize_appworld_evaluation(
             output, include_requirement_labels=include_requirement_labels
         )
@@ -664,6 +668,7 @@ class AppWorldRunner:
             success, evaluation_summary, requirement_labels = env.evaluate(
                 include_requirement_labels=str(ref.get("split") or "") == "train"
             )
+            training_feedback = getattr(env, 'training_evaluation_feedback', [])
         finally:
             env.close()
         result = {
@@ -686,6 +691,8 @@ class AppWorldRunner:
         }
         if requirement_labels:
             result["train_evaluation_requirements"] = requirement_labels
+        if str(ref.get('split') or '') == 'train' and training_feedback:
+            result['train_evaluation_feedback'] = training_feedback
         if model_limit is not None:
             result['termination_reason'] = 'model_output_limit'
             result['model_action_limit'] = model_limit

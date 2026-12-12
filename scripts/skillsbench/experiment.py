@@ -194,8 +194,8 @@ def optimize_skillpatch(baseline, request, output, environment, optimizer):
 
 def optimize_skillopt_one(baseline, request, skill, output, environment, optimizer, config_path):
     """Bind the unmodified trainer to one task as both feedback and validation."""
-    from method_input_adapters.skillopt.adapter import SharedExecutionAdapter
-    from method_input_adapters.skillopt.results import export_results
+    from method.skillopt.adapter import SharedExecutionAdapter
+    from method.skillopt.results import export_results
     from method_input_adapters.chat_compat import skillopt_chat_parameters
     from skillopt.config import flatten_config, load_config
     from skillopt.engine.trainer import ReflACTTrainer
@@ -229,7 +229,7 @@ def optimize_skillopt_one(baseline, request, skill, output, environment, optimiz
                        'validation_policy': 'same task as optimization', 'skill_target': skill + '/SKILL.md'})
             return rows
 
-    cfg = flatten_config(load_config(str(ROOT / 'method/skillopt/configs/_base_/default.yaml')))
+    cfg = flatten_config(load_config(str(ROOT / 'third_party/skillopt/configs/_base_/default.yaml')))
     cfg.update(flatten_config(load_config(str(config_path))))
     cfg.update(out_root=str(output), skill_init=str(request.skills_dir / skill / 'SKILL.md'),
                model_backend='openai_compatible', optimizer_backend='openai_compatible',
@@ -248,7 +248,7 @@ def optimize_skillopt_one(baseline, request, skill, output, environment, optimiz
 
 
 def optimize_pack(method, baseline, request, output, environment, optimizer, skillopt_config):
-    from method_input_adapters.trace2skill.evolution import evolve
+    from method.trace2skill.pipeline import evolve
 
     pack = output / 'candidate_pack'
     shutil.copytree(request.skills_dir, pack)

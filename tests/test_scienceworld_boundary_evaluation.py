@@ -200,6 +200,22 @@ class BoundaryEvaluationTests(unittest.TestCase):
             self.assertEqual(main(command), 0)
 
         self.assertEqual(len(standard_client.requests), 4)
+        # Dataset entry points share the same generation-only boundary.
+        generation_only = root / "generation-only"
+        generation_client = FakeAgent([standard_candidate, standard_candidate, no_standard_candidate])
+        with patch("set_up.scienceworld_evolution.load_native_config", return_value=config), \
+             patch("harness.agent_client.AgentClient.run", side_effect=generation_client.run), \
+             patch("method.skillpatch.patch_consolidation.batch.consolidation_pipeline.run_consolidation") as consolidate:
+            command = ["scienceworld", "evolve", "--experiment", str(profile), "--issues", str(source_plan),
+                       "--workers", "1", "--output", str(generation_only), "--stop-after", "stage2"]
+            self.assertEqual(main([*command, "--prepare-only"]), 0)
+            self.assertEqual(len(generation_client.requests), 0)
+            self.assertEqual(main(command), 0)
+            self.assertEqual(main(command), 0)
+        consolidate.assert_not_called()
+        self.assertEqual(len(generation_client.requests), 3)
+        self.assertFalse((generation_only / "stage3").exists())
+
         self.assertEqual(load_sidecars(standard / "stage3/candidate_skill")["schema_version"], 1)
         self.assertEqual(
             read_json(standard / "stage3/plan.json")["replay_sources"],

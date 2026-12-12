@@ -40,12 +40,15 @@ def full_splits(config, refs):
 
 
 def run_full(output, environment, *, config_path=None, manifest_path=None,
-             methods=METHODS, prepare_only=False, max_output_tokens=32768, optimizer_config_path=None):
+             methods=METHODS, prepare_only=False, max_output_tokens=32768, optimizer_config_path=None,
+             skillopt_epochs=1):
     """Collect once, then run selected methods sequentially on the same evidence.
 
     This is one offline improvement round, with all official dev tasks for the
     baselines. It does not perform final test-set evaluation or merge patches.
     """
+    from method.skillopt.recovery import positive_epochs
+    positive_epochs(skillopt_epochs)
     methods = tuple(methods)
     if not methods or len(set(methods)) != len(methods) or set(methods) - set(METHODS):
         raise ValueError('Choose distinct supported methods')
@@ -77,6 +80,9 @@ def run_full(output, environment, *, config_path=None, manifest_path=None,
     optimizer = resolve_optimizer(optimizer_config_path, native, environment,
                                   require_credentials=not prepare_only)
     secrets = secret_values(environment)
+    config_options = {"profile": "experiment", "optimizer": optimizer}
+    if skillopt_epochs != 1:
+        config_options["skillopt_epochs"] = skillopt_epochs
     output = Path(output).expanduser().resolve()
     if manifest is not None:
         protected = [manifest_path.parent, Path(manifest['source_run']['path']).parent]
@@ -108,7 +114,7 @@ def run_full(output, environment, *, config_path=None, manifest_path=None,
                    'api_key_env': native.api_key_env,
                    'initial_skill_sha256': sha256_file(native.skill_path),
                    'baseline_collection': 'reuse frozen full batch' if manifest else 'collect full train once',
-                   'skillopt': {'num_epochs': 1, 'batch_size': len(refs), 'minibatch_size': 1,
+                   'skillopt': {'num_epochs': skillopt_epochs, 'batch_size': len(refs), 'minibatch_size': 1,
                                 'accumulation': 1, 'use_gate': True, 'eval_test': False},
                    'skillpatch': {'task_limit': 0, 'max_issues_per_task': 0,
                                   'acceptance': 'not_decided'}})
@@ -125,7 +131,7 @@ def run_full(output, environment, *, config_path=None, manifest_path=None,
                 raise ValueError('Collection config snapshot differs from planned execution')
             # Validate and freeze optimizer settings before spending on full collection.
             configs = prepare_method_configs({'execution_config': config_snapshot,
-                                              'train_entries': refs}, profile='experiment', optimizer=optimizer)
+                                              'train_entries': refs}, **config_options)
             collection_hashes = tree_hashes(snapshot)
             state.update(method_configs_prepared=True, method_configs=configs)
             state['phase'] = 'collect'
@@ -152,7 +158,7 @@ def run_full(output, environment, *, config_path=None, manifest_path=None,
         if [entry['id'] for entry in inputs['validation_entries']] != state['validation_task_ids']:
             raise ValueError('Prepared dev tasks differ from the full official dev split')
         if configs is None:
-            configs = prepare_method_configs(inputs, profile='experiment', optimizer=optimizer)
+            configs = prepare_method_configs(inputs, **config_options)
         state.update(method_configs_prepared=True, method_configs=configs)
         input_hashes = tree_hashes(output / 'inputs')
 
@@ -174,7 +180,7 @@ def run_full(output, environment, *, config_path=None, manifest_path=None,
             state['phase'] = name
             state['methods'][name] = {'status': 'running', 'started_at': now()}
             save()
-            print(f'[{name}] Full single-round experiment; log: {folder / "run.log"}', flush=True)
+            print(f'[{name}] Full experiment; log: {folder / "run.log"}', flush=True)
             try:
                 with (folder / 'run.log').open('w', encoding='utf-8', buffering=1) as log, \
                         redirect_stdout(log), redirect_stderr(log):
@@ -218,11 +224,15 @@ def run_full(output, environment, *, config_path=None, manifest_path=None,
 
 
 def configure_parser(parser):
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument('--config', type=Path, help='Native config containing the complete official train split')
+    source.add_argument('--trajectory-manifest', type=Path, help='Reuse an already collected full train batch')
     parser.add_argument('--env-file', type=Path, default=ROOT / '.env')
     parser.add_argument('--optimizer-config', type=Path, default=ROOT / 'configs/appworld/optimizer.toml')
     parser.add_argument('--output', type=Path)
     parser.add_argument('--methods', choices=METHODS, nargs='+', default=METHODS)
     parser.add_argument('--max-output-tokens', type=int, default=32768)
+    parser.add_argument('--skillopt-epochs', type=int, default=1, help='SkillOpt epochs per improvement round (e.g. 3 or 5); Trace2Skill remains single-pass')
     parser.add_argument('--prepare-only', action='store_true')
     parser.set_defaults(handler=run_command)
 
@@ -236,7 +246,8 @@ def run_command(args):
         print(f'Output: {output.resolve()}', flush=True)
         result = run_full(output, environment, config_path=args.config, manifest_path=args.trajectory_manifest,
                           methods=args.methods, prepare_only=args.prepare_only,
-                          max_output_tokens=args.max_output_tokens, optimizer_config_path=args.optimizer_config)
+                          max_output_tokens=args.max_output_tokens, optimizer_config_path=args.optimizer_config,
+                          skillopt_epochs=args.skillopt_epochs)
         print(f'Status: {result["status"]}', flush=True)
         if result.get('error'):
             print(result['error'], flush=True)

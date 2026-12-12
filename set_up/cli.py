@@ -183,25 +183,32 @@ def main(argv: list[str] | None = None) -> int:
 def add_experiment_commands(subcommands):
     from method_input_adapters.__main__ import add_commands as add_baselines
     from scripts.skillsbench import experiment as skillsbench
-    from set_up import (appworld_experiments, appworld_full, appworld_parallel_test, appworld_patch_test,
-                        appworld_recover, appworld_resume, appworld_smoke, scienceworld_cli,
-                        scienceworld_eval_supervisor)
+    from set_up import (appworld_evaluation, appworld_evolution, appworld_experiments, appworld_full,
+                        appworld_parallel_test, appworld_patching, appworld_recover, appworld_resume,
+                        appworld_smoke, scienceworld_cli, scienceworld_eval_supervisor)
 
     scienceworld = subcommands.add_parser("scienceworld", help="ScienceWorld collection, evolution and evaluation")
     scienceworld_cli.add_commands(scienceworld, supervisor=scienceworld_eval_supervisor.configure_parser)
 
     appworld = subcommands.add_parser("appworld", help="AppWorld training and test workflows")
     commands = appworld.add_subparsers(dest="appworld_command", required=True)
+    from method.skillpatchv4.cli import add_command as add_v4_command
+    add_v4_command(commands, "appworld")
     appworld_experiments.add_commands(commands)
     for name, help_text, module in (
+        ("diagnose", "Diagnose frozen AppWorld failures and publish a shared Stage 1 index", appworld_patching),
+        ("evolve", "Generate Stage 2 candidates and optionally consolidate the Stage 3 Skill", appworld_evolution),
         ("experiment", "Run the full AppWorld comparison", appworld_full),
         ("smoke", "Run the small AppWorld comparison", appworld_smoke),
-        ("evaluate", "Test trained SkillPatch on test_normal", appworld_patch_test),
+        ("evaluate", "Test an original Skill or a frozen Stage 3 bundle on test_normal", appworld_evaluation),
         ("evaluate-baselines", "Test saved original and Trace2Skill Skills", appworld_parallel_test),
         ("resume-collection", "Resume an interrupted training collection", appworld_resume),
         ("recover", "Recover a saved comparison and evaluate held-out tasks", appworld_recover),
     ):
+        
         module.configure_parser(commands.add_parser(name, help=help_text))
+
+    appworld_evaluation.configure_compare_parser(commands.add_parser("compare", help="Compare three frozen AppWorld tests"))
 
     skillsbench_group = subcommands.add_parser("skillsbench", help="SkillsBench comparison workflow")
     commands = skillsbench_group.add_subparsers(dest="skillsbench_command", required=True)

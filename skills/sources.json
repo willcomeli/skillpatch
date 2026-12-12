@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "entries": [
+    {
+      "id": "scienceworld-initial",
+      "benchmark": "scienceworld",
+      "method": "vanilla",
+      "destination": "scienceworld/initial",
+      "source_skill": "method/eviskill/skills/scienceworld_initial.md",
+      "evaluation": {
+        "result": "runs/scienceworld/20261108-192240-train-pJTJ5L/final-eval-20261112T105513Z-2023358/initial/test/result.json",
+        "skill": "runs/scienceworld/20261108-192240-train-pJTJ5L/final-eval-20261112T105513Z-2023358/SKILL.md"
+      }
+    },
+    {
+      "id": "scienceworld-standard-20261112",
+      "benchmark": "scienceworld",
+      "method": "skillpatch",
+      "induction": "standard",
+      "initial_id": "scienceworld-initial",
+      "destination": "scienceworld/versions/standard-20261112",
+      "source_bundle": "runs/scienceworld/20261108-192240-train-pJTJ5L/stage3-batch-gpt56-sol-20261112T092414Z-1034871/candidate_skill",
+      "source_receipt": "runs/scienceworld/20261108-192240-train-pJTJ5L/stage3-batch-gpt56-sol-20261112T092414Z-1034871/bundle_receipt.json",
+      "evaluation": {
+        "result": "runs/scienceworld/20261108-192240-train-pJTJ5L/final-eval-20261112T105513Z-2023358/patched/test/result.json",
+        "bundle": "runs/scienceworld/20261108-192240-train-pJTJ5L/final-eval-20261112T105513Z-2023358/patched/candidate_skill"
+      }
+    },
+    {
+      "id": "scienceworld-boundary-aware-20261112",
+      "benchmark": "scienceworld",
+      "method": "skillpatch",
+      "induction": "boundary-aware",
+      "initial_id": "scienceworld-initial",
+      "destination": "scienceworld/versions/boundary-aware-20261112",
+      "source_bundle": "runs/scienceworld/boundary-aware-eval-20261112T155556Z-zjkm04yy/stage3/candidate_skill",
+      "source_receipt": "runs/scienceworld/boundary-aware-eval-20261112T155556Z-zjkm04yy/stage3/bundle_receipt.json",
+      "evaluation": {
+        "result": "runs/scienceworld/boundary-aware-eval-20261112T155556Z-zjkm04yy/evaluation/patched/test/result.json",
+        "bundle": "runs/scienceworld/boundary-aware-eval-20261112T155556Z-zjkm04yy/evaluation/patched/candidate_skill"
+      }
+    },
+    {
+      "id": "appworld-initial",
+      "benchmark": "appworld",
+      "method": "vanilla",
+      "destination": "appworld/initial",
+      "source_skill": "method/eviskill/skills/appworld_initial.md"
+    }
+  ]
+}

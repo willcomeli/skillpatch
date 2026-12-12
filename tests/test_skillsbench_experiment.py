@@ -174,7 +174,7 @@ class SkillsBenchExperimentTests(unittest.TestCase):
                 self.assertEqual((candidate.skills_dir / skill / 'helper.py').read_text(), 'print(1)\n')
             return folder
 
-        with patch('method_input_adapters.trace2skill.evolution.evolve', side_effect=evolve), \
+        with patch('method.trace2skill.pipeline.evolve', side_effect=evolve), \
              patch.object(exp, 'execute', side_effect=execute) as live, \
              patch.object(exp, 'comparison', return_value={'score_delta': 1}):
             result = exp.optimize_pack('trace2skill', baseline, request, output, {}, self.optimizer, None)
@@ -213,7 +213,7 @@ class SkillsBenchExperimentTests(unittest.TestCase):
             return output
 
         with patch('skillopt.engine.trainer.ReflACTTrainer.train', train), \
-             patch('method_input_adapters.skillopt.results.export_results', side_effect=export), \
+             patch('method.skillopt.results.export_results', side_effect=export), \
              patch.object(exp, 'execute', side_effect=execute) as live:
             exp.optimize_skillopt_one(baseline, request, 'alpha', self.root / 'optimization',
                                      {'METHOD_API_KEY': 'test-key'}, self.optimizer,
@@ -307,8 +307,8 @@ class SkillsBenchExperimentTests(unittest.TestCase):
 
         patches = [{'source_type': 'failure', 'batch_size': 1, 'patch': {
             'reasoning': 'Missing precondition', 'edits': [{'op': 'append', 'content': 'Check inventory'}]}}]
-        with patch('method_input_adapters.skillopt.adapter.SharedExecutionAdapter.reflect', return_value=patches), \
-             patch('method_input_adapters.skillopt.results.export_results', side_effect=export), \
+        with patch('method.skillopt.adapter.SharedExecutionAdapter.reflect', return_value=patches), \
+             patch('method.skillopt.results.export_results', side_effect=export), \
              patch.object(exp, 'execute', side_effect=execute):
             output = self.root / 'optimization'
             summary = exp.optimize_skillopt_one(baseline, request, 'alpha', output,

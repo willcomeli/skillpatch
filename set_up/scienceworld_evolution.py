@@ -1,32 +1,25 @@
-"""Shared ScienceWorld batch generation, consolidation and Skill delivery."""
+"""ScienceWorld source validation and CLI workflow over shared SkillPatch batches."""
 
 from concurrent.futures import ThreadPoolExecutor
 import fcntl
 from pathlib import Path
-import shutil
-import tempfile
 
-from excutor.executor_adapter.storage import json_digest, jsonable, sha256_file, tree_hashes
-from excutor.excutor_runners.patch_sidecars import NOTE_EXAMPLE_SIDECAR_VERSION, write_sidecars
-from excutor.patch_delivery.skill_bank import PatchedSkillBank
-from excutor.runner_common.launcher import FileSkillBank
+from excutor.executor_adapter.storage import json_digest, jsonable, sha256_file
+from method.skillpatch.artifacts import next_attempt
 from method.skillpatch.config import load_discovery_config
+from method.skillpatch.patch_consolidation.batch import batch_consolidation as consolidate_batch
+from method.skillpatch.patch_generation.batch import batch_generation, generation_prompts
 from method.skillpatch.patch_consolidation.config import load_consolidation_config
-from method.skillpatch.patch_consolidation.patch_consolidation import validate_proposal
-from method.skillpatch.patch_consolidation.pipeline import run_consolidation
-from method.skillpatch.patch_consolidation.source import bind_target
 from method.skillpatch.patch_diagnosis.discovery import run_discovery
 from method.skillpatch.patch_generation.config import load_stage2_config
-from method.skillpatch.patch_generation.models import INDUCTIONS, NOTE_EXAMPLE_FORMAT, NoteExamplePatch, SkillPatch
-from method.skillpatch.patch_generation.pipeline import run_stage2
-from method.skillpatch.patch_generation.source import load_diagnosis, load_patch
+from method.skillpatch.patch_generation.models import INDUCTIONS, NOTE_EXAMPLE_FORMAT
+from method.skillpatch.patch_generation.source import load_diagnosis
 from method_input_adapters.archive import load_archive, read_json
 from set_up.native_config import load_native_config
 from set_up.scienceworld_evaluation import freeze, index_tasks, variant, verified_training_sources
 
 
 SKILL_KEY = "scienceworld_initial"
-TERMINAL_GENERATION = {"generated", "insufficient_evidence", "unpatchable"}
 
 
 def load_sources(source_plan):
@@ -58,18 +51,6 @@ def load_sources(source_plan):
     if "replay_sources" in plan and plan["replay_sources"] != sources:
         raise ValueError("The frozen issue sources differ from the original trajectories")
     return jobs, sources
-
-
-def next_attempt(folder, completed_statuses, *, latest_only=False):
-    attempts = sorted(folder.glob("attempt-*"))
-    for attempt in reversed(attempts[-1:] if latest_only else attempts):
-        path = attempt / "result.json"
-        if path.is_file():
-            state = read_json(path)
-            if state["status"] in completed_statuses:
-                return attempt, state
-    number = int(attempts[-1].name.split("-")[-1]) + 1 if attempts else 1
-    return folder / f"attempt-{number:04d}", None
 
 
 def diagnose_training(output, train_runs, config_path, evolution_config, test_manifest, evolution_env, execution_env, *,
@@ -158,171 +139,11 @@ def diagnose_training(output, train_runs, config_path, evolution_config, test_ma
     return manifest
 
 
-def generation_prompts(config, environment, induction):
-    if induction == "standard":
-        return {"generation": config.agent_config(environment).prompt_path}
-    return config.induction_prompts(environment)
-
-
-def batch_generation(root, jobs, config, environment, workers, *, induction, client=None):
-    agent = jsonable(config.agent_config(environment).agent)
-    prompts = {name: sha256_file(path) for name, path in generation_prompts(config, environment, induction).items()}
-    patch_type = NoteExamplePatch if induction == "boundary-aware" else SkillPatch
-
-    def generate(job):
-        index, ((task_id, issue_id), archive) = job
-        folder = root / f"issue-{index:04d}"
-        attempt, state = next_attempt(folder, TERMINAL_GENERATION)
-        if state is None:
-            state = run_stage2(archive, issue_id, config, attempt, environment, induction=induction, client=client)
-        status = state["status"]
-        print(f"{task_id} {issue_id}: {status}", flush=True)
-        if status == "cancelled":
-            raise KeyboardInterrupt
-        if status not in TERMINAL_GENERATION:
-            raise ValueError(f"Generation failed for {task_id} {issue_id}. See {attempt / 'result.json'}")
-        if (state.get("induction", "standard") != induction or state.get("issue_id") != issue_id
-                or state.get("diagnosis_dir") != str(archive.diagnosis_dir)
-                or state.get("source_input_digest") != archive.context.input_digest):
-            raise ValueError(f"Generation archive differs from its planned issue: {attempt}")
-
-        if induction == "standard":
-            sessions = [(attempt / "generation", prompts["generation"])]
-        else:
-            sessions = [(attempt / "boundary_induction/initial", prompts["initial"])]
-            if status == "generated" or state["revision"] == 1:
-                sessions.append((attempt / "boundary_induction/cases", prompts["cases"]))
-            if state["revision"] == 1:
-                sessions.append((attempt / "generation", prompts["initial"]))
-        for session, digest in sessions:
-            if (sha256_file(session / "prompt.md") != digest
-                    or read_json(session / "config.json")["agent"] != agent):
-                raise ValueError(f"Generation session differs from the planned prompt or model: {session}")
-        if status != "generated":
-            return None
-        path = (attempt / "generation/patch.json").resolve(strict=True)
-        patch, source, _ = load_patch(path)
-        if (not isinstance(patch, patch_type) or source.context.task_id != task_id
-                or patch.conflict_id != issue_id):
-            raise ValueError(f"Expected a {induction} patch for {task_id}: {path}")
-        return {"task_id": task_id, "issue_id": issue_id, "diagnosis_dir": str(archive.diagnosis_dir),
-                "patch_id": patch.patch_id, "patch_path": str(path)}
-
-    with ThreadPoolExecutor(max_workers=workers) as pool:
-        rows = list(pool.map(generate, enumerate(jobs.items(), 1)))
-    candidates = [row for row in rows if row is not None]
-    if not candidates:
-        raise ValueError(f"Stage 2 produced no supported {induction} candidates")
-    if len({row["patch_id"] for row in candidates}) != len(candidates):
-        raise ValueError("Duplicate Stage 2 patch IDs")
-    manifest = root / "candidates.json"
-    freeze(manifest, candidates)
-    return manifest, candidates
-
-
 def batch_consolidation(root, manifest, candidates, replay_sources, base_skill, config, environment, workers, *,
                         induction, client=None):
-    patch_format = NOTE_EXAMPLE_FORMAT if induction == "boundary-aware" else None
-    fields = ("note", "example") if patch_format else ("when_to_use", "how_to_interpret")
-    patch_type = NoteExamplePatch if patch_format else SkillPatch
-    schema = NOTE_EXAMPLE_SIDECAR_VERSION if patch_format else 1
-    version = sha256_file(base_skill)
-    base_text = base_skill.read_text(encoding="utf-8")
-    groups, patches = {}, {}
-    proposal_config = config.proposal_config(environment, patch_format=patch_format)
-    agent = jsonable(proposal_config.agent)
-    prompt_hash = sha256_file(proposal_config.prompt_path)
-    for row in candidates:
-        patch, source, _ = load_patch(Path(row["patch_path"]))
-        binding = bind_target(patch, source, SKILL_KEY)
-        quote = binding["quote"]
-        if (not isinstance(patch, patch_type) or patch.patch_id != row["patch_id"]
-                or patch.target.version != version or binding["relative_path"] != "SKILL.md"
-                or base_text.count(quote) != 1):
-            raise ValueError(f"Patch target differs from the original ScienceWorld Skill: {patch.patch_id}")
-        patches[patch.patch_id] = patch
-        group = groups.setdefault(binding["target_id"], {
-            "line": base_text.count("\n", 0, base_text.index(quote)) + 1,
-            "binding": binding, "candidates": [],
-        })
-        group["candidates"].append(row)
-    ordered = sorted(groups.values(), key=lambda group: (group["line"], group["binding"]["target_id"]))
-    plan_path = root / "plan.json"
-    freeze(plan_path, {"stage2_manifest": str(manifest), "stage2_manifest_sha256": sha256_file(manifest),
-                       "base_skill": str(base_skill), "base_skill_version": version, "skill_key": SKILL_KEY,
-                       "replay_sources": replay_sources, "groups": ordered})
-
-    def select(job):
-        index, group = job
-        rows, binding = group["candidates"], group["binding"]
-        ids = [row["patch_id"] for row in rows]
-        paths = [row["patch_path"] for row in rows]
-        selection = {"line": group["line"], "target_id": binding["target_id"],
-                     "source_patch_ids": ids, "source_patch_paths": paths}
-        target = {name: binding[name] for name in ("relative_path", "scope", "quote")}
-        target["version"] = version
-        action = "singleton"
-        proposal = None
-        if len(rows) > 1:
-            folder = root / "groups" / f"group-{index:04d}"
-            attempt, state = next_attempt(folder, {"proposed"})
-            if state is None:
-                state = run_consolidation([Path(path) for path in paths[:-1]], Path(paths[-1]),
-                                          SKILL_KEY, config, attempt, environment, client=client)
-            if state["status"] == "cancelled":
-                raise KeyboardInterrupt
-            if state["status"] != "proposed":
-                raise ValueError(f"Consolidation failed. See {attempt / 'result.json'}")
-            proposal_path = attempt / "proposal/proposal.json"
-            record = read_json(proposal_path)
-            proposal = validate_proposal(record["proposal"], patch_format=patch_format)
-            action = proposal["action"]
-            if (record.get("patch_format") != patch_format or record["target_binding"] != binding
-                    or [item["patch"]["patch_id"] for item in record["source_patches"]] != ids
-                    or proposal != read_json(attempt / "proposal/response.json") or action != state["action"]
-                    or sha256_file(attempt / "proposal/prompt.md") != prompt_hash
-                    or read_json(attempt / "proposal/config.json")["agent"] != agent):
-                raise ValueError(f"Consolidation archive differs from its planned source group: {attempt}")
-            selection["proposal_path"] = str(proposal_path)
-        if action == "merge":
-            target_key = "target_id" if patch_format else "target"
-            identity = json_digest({target_key: binding["target_id"], "sources": ids, "proposal": proposal})
-            entries = [{"entry_id": "M" + identity.split(":")[1][:16], "target": target,
-                        **{name: proposal[name] for name in fields}}]
-        else:
-            entries = [{"entry_id": patch_id, "target": target,
-                        **{name: getattr(patches[patch_id], name) for name in fields}} for patch_id in ids]
-        selection.update(action=action, entry_ids=[entry["entry_id"] for entry in entries])
-        print(f"Stage 3 line {group['line']}: {action} ({len(ids)} candidates)", flush=True)
-        return selection, entries
-
-    with ThreadPoolExecutor(max_workers=workers) as pool:
-        selected = list(pool.map(select, enumerate(ordered, 1)))
-    selections = [selection for selection, _ in selected]
-    entries = [entry for _, group_entries in selected for entry in group_entries]
-    result_path = root / "result.json"
-    freeze(result_path, {"status": "completed", "groups": selections, "entry_count": len(entries)})
-
-    destination = root / "candidate_skill"
-    with tempfile.TemporaryDirectory(prefix=".build-", dir=root) as temporary:
-        bundle = Path(temporary) / "candidate_skill"
-        bundle.mkdir()
-        shutil.copyfile(base_skill, bundle / "SKILL.md")
-        write_sidecars(bundle, entries, schema_version=schema)
-        PatchedSkillBank(FileSkillBank(base_skill), bundle).format_for_prompt({})
-        hashes = tree_hashes(bundle)
-        if destination.exists():
-            if tree_hashes(destination) != hashes:
-                raise ValueError(f"The saved Skill bundle differs: {destination}")
-        else:
-            bundle.rename(destination)
-
-    freeze(root / "bundle_receipt.json", {
-        "status": "candidate", "candidate_skill": str(destination), "base_skill_version": version,
-        "stage3_plan_sha256": sha256_file(plan_path), "stage3_result_sha256": sha256_file(result_path),
-        "entry_count": len(entries), "source_candidate_count": len(candidates),
-        "file_hashes": hashes, "selections": selections,
-    })
+    """Keep the historical ScienceWorld API and Skill key."""
+    return consolidate_batch(root, manifest, candidates, replay_sources, base_skill, config,
+                             environment, workers, induction=induction, skill_key=SKILL_KEY, client=client)
 
 
 def workflow_plan(source_plan, jobs, replay_sources, base_skill, stage2, stage3, environment, induction):
@@ -341,10 +162,12 @@ def workflow_plan(source_plan, jobs, replay_sources, base_skill, stage2, stage3,
 
 
 def evolve(output, source_plan, config_path, evolution_config, test_manifest, evolution_env, execution_env, *,
-           induction, workers, client=None):
-    """Generate and package candidate patches from one shared diagnosis index."""
+           induction, workers, client=None, stop_after="stage3", prepare_only=False):
+    """Generate and optionally package candidate patches from a shared diagnosis index."""
     if induction not in INDUCTIONS:
         raise ValueError(f"Unknown induction strategy: {induction}")
+    if stop_after not in {"stage2", "stage3"} or type(workers) is not int or workers < 1:
+        raise ValueError("Expected stop_after=stage2/stage3 and positive workers")
     output = output.expanduser().resolve()
     source_plan = source_plan.expanduser().resolve(strict=True)
     jobs, replay_sources = load_sources(source_plan)
@@ -381,8 +204,12 @@ def evolve(output, source_plan, config_path, evolution_config, test_manifest, ev
                     and new_name not in saved["prompt_hashes"]):
                 expected[old_name] = expected.pop(new_name)
         freeze(plan_path, plan)
+        if prepare_only:
+            return output / stop_after
         manifest, candidates = batch_generation(output / "stage2", jobs, stage2, evolution_env,
                                                 workers, induction=induction, client=client)
+        if stop_after == "stage2":
+            return output / "stage2"
         consolidation = output / "stage3"
         batch_consolidation(consolidation, manifest, candidates, replay_sources, config.skill_path, stage3,
                             evolution_env, workers, induction=induction, client=client)

@@ -1,1 +1,0 @@
-- Reference files: {ref_count} (limit: {max_references})

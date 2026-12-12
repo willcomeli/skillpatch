@@ -1,1 +1,0 @@
-## Semantic Patches to Merge ({patch_count} patches)

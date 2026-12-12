@@ -43,7 +43,7 @@ class AppWorldSmokeTests(unittest.TestCase):
 
     def fake_train(self, manifest, initial_skill, output, environment, **kwargs):
         """Stand in for the optimizer, exercising the real frozen adapter and dev execution."""
-        from method_input_adapters.skillopt.adapter import SharedExecutionAdapter
+        from method.skillopt.adapter import SharedExecutionAdapter
         self.optimizer_calls['skillopt'] = (Path(manifest), Path(initial_skill), kwargs)
         output = Path(output)
         output.mkdir()
@@ -66,7 +66,7 @@ class AppWorldSmokeTests(unittest.TestCase):
 
     def fake_evolve(self, sources, initial_skill_dir, output, environment, **kwargs):
         """Only the reference changes; real bridges must still deliver its entire text."""
-        from method_input_adapters.trace2skill.results import export_results
+        from method.trace2skill.results import export_results
         self.optimizer_calls['trace2skill'] = (list(sources), Path(initial_skill_dir), kwargs)
         output = Path(output)
         output.mkdir()
@@ -90,9 +90,9 @@ class AppWorldSmokeTests(unittest.TestCase):
     def run_all(self, output='smoke', *, train=None, evolve=None, **kwargs):
         agent = QueuedAgent([report(self.first_quote), generation(), report()])
         with ExitStack() as stack:
-            stack.enter_context(patch('method_input_adapters.skillopt.training.train',
+            stack.enter_context(patch('method.skillopt.pipeline.train',
                                       side_effect=train or self.fake_train))
-            stack.enter_context(patch('method_input_adapters.trace2skill.evolution.evolve',
+            stack.enter_context(patch('method.trace2skill.pipeline.evolve',
                                       side_effect=evolve or self.fake_evolve))
             stack.enter_context(patch('harness.agent_client.AgentClient.run', side_effect=agent.run))
             return run_smoke(self.manifest_path, self.root / output, self.environment, **kwargs)

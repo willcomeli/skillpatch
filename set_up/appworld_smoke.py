@@ -29,9 +29,11 @@ def _check_profile(profile):
         raise ValueError('Method profile must be smoke or experiment')
 
 
-def prepare_method_configs(inputs, *, profile='smoke', optimizer=None):
+def prepare_method_configs(inputs, *, profile='smoke', optimizer=None, skillopt_epochs=1):
     """Freeze the shared optimizer while leaving executor settings untouched."""
     _check_profile(profile)
+    from method.skillopt.recovery import positive_epochs
+    positive_epochs(skillopt_epochs)
     from method.skillpatch.patch_diagnosis.config import load_discovery_config
     from method.skillpatch.patch_generation.config import load_stage2_config
 
@@ -41,12 +43,16 @@ def prepare_method_configs(inputs, *, profile='smoke', optimizer=None):
                                              native.base_url_env, native.base_url)
     optimizer_path = folder / 'optimizer.json'
     write_json(optimizer_path, optimizer.metadata())
-    diagnosis = load_discovery_config(ROOT / 'configs/skillpatch-stage1.toml')
-    stage2 = load_stage2_config(ROOT / 'configs/skillpatch-stage2.toml')
-    generation = stage2.agent_config()
+    evolution = ROOT / 'configs/appworld/evolution.toml'
+    agent_environment = {'METHOD_MODEL': optimizer.model, 'METHOD_BASE_URL': optimizer.base_url}
+    diagnosis = load_discovery_config(evolution, environment=agent_environment)
+    stage2 = load_stage2_config(evolution, environment=agent_environment)
+    generation = stage2.agent_config(agent_environment)
 
     def pin(config, name):
-        model = optimizer.model if optimizer.harness == 'codex' else 'openai/' + optimizer.model
+        model = optimizer.model
+        if optimizer.harness == 'openhands' and not model.startswith('openai/'):
+            model = 'openai/' + model
         agent = replace(config.agent, model=model, harness=optimizer.harness,
                         base_url=optimizer.base_url, api_key_env=optimizer.api_key_env,
                         command=config.agent.command if config.agent.harness == optimizer.harness else ())
@@ -56,13 +62,13 @@ def prepare_method_configs(inputs, *, profile='smoke', optimizer=None):
     generation_path = pin(generation, 'skillpatch-generation')
     stage2_path = folder / 'skillpatch-stage2.toml'
     stage2_path.write_text('[stage2]\ngeneration_config = ' + json.dumps(str(generation_path)) + '\n')
-    # Exactly one training step over the complete shared batch. Keep the gate.
+    # One complete shared batch per epoch; retain the original upstream dev gate.
     count = len(inputs['train_entries'])
     minibatch_size = 1 if profile == 'experiment' else count
     merge_setting = '  merge_batch_size: 8\n' if profile == 'experiment' else ''
     config = folder / 'skillopt.yaml'
     config.write_text(
-        f'train:\n  num_epochs: 1\n  batch_size: {count}\n  accumulation: 1\n  seed: 100\n'
+        f'train:\n  num_epochs: {skillopt_epochs}\n  batch_size: {count}\n  accumulation: 1\n  seed: 100\n'
         f'gradient:\n  minibatch_size: {minibatch_size}\n{merge_setting}'
         '  analyst_workers: 1\n  failure_only: false\n'
         'optimizer:\n  learning_rate: 2\n  min_learning_rate: 1\n'
@@ -111,7 +117,7 @@ def replay_candidate(inputs, output, environment, *, text=None, skill_dir=None):
 
 
 def run_trace2skill(inputs, configs, output, environment, *, max_output_tokens, profile='smoke'):
-    from method_input_adapters.trace2skill.evolution import evolve
+    from method.trace2skill.pipeline import evolve
 
     _check_profile(profile)
     native = load_native_config(inputs['execution_config'])
@@ -182,8 +188,49 @@ def _selected_source_evaluation(inputs, selected_skill, *, candidate_text=None, 
             'results': [{**row, 'role': 'selected_skill'} for row in rows]}
 
 
+def _multi_epoch_skillopt_result(inputs, output, environment, summary, history):
+    """Validate all gates and replay the upstream-selected best Skill once."""
+    optimization = output / "optimization"
+    initial = inputs["initial_skill"].read_text()
+    baseline = _skillopt_validation(optimization / "selection_eval_baseline", inputs, initial)
+    validated = {initial: baseline}
+    validation, phases = [baseline], ["baseline"]
+    for candidate in sorted(optimization.glob("steps/step_*/candidate_skill.md")):
+        text = candidate.read_text()
+        if not text.strip():
+            raise ValueError("SkillOpt produced an empty candidate")
+        step = read(candidate.parent / "step_record.json")
+        if step.get("action") not in {"accept", "accept_new_best", "reject"}:
+            raise ValueError("SkillOpt did not complete its normal validation gate")
+        folder = candidate.parent / "selection_eval"
+        if folder.exists():
+            checked = _skillopt_validation(folder, inputs, text)
+            validated[text] = checked
+            validation.append(checked)
+            phases.append(candidate.parent.name)
+        elif text not in validated:
+            raise ValueError("Candidate has neither validation nor a validated identical Skill")
+    selected = optimization / "best_skill.md"
+    text = selected.read_text()
+    if text not in validated:
+        raise ValueError("Selected Skill was not validated by an upstream gate")
+    if text == initial:
+        replay = []
+        selection = _selected_source_evaluation(inputs, selected)
+    else:
+        replay = replay_candidate(inputs, output / "source_replay", environment, text=text)
+        selection = _selected_source_evaluation(inputs, selected,
+                                                candidate_text=text, candidate_replays=replay)
+    return {"status": "completed", "candidate_skill": str(selected),
+            "selected_skill": str(selected), "skill_changed": text != initial,
+            "validation_split_used": True, "validation": validation, "validation_phases": phases,
+            "gate_action": history[-1].get("action") if history else "not_run_no_candidate",
+            "source_replays": replay, "candidate_replays": replay,
+            "selected_source_evaluation": selection, "training_summary": summary, "history": history}
+
+
 def run_skillopt(inputs, configs, output, environment, *, profile='smoke', **kwargs):
-    from method_input_adapters.skillopt.training import train
+    from method.skillopt.pipeline import train
 
     _check_profile(profile)
     native = load_native_config(inputs['execution_config'])
@@ -193,6 +240,8 @@ def run_skillopt(inputs, configs, output, environment, *, profile='smoke', **kwa
                     config=configs['skillopt'], model=optimizer.model, api_key_env=optimizer.api_key_env,
                     base_url_env=optimizer.base_url_env, frozen_trajectory_manifest=inputs['manifest_path'])
     history = read(optimization / 'history.json')
+    if summary.get('config', {}).get('num_epochs', 1) > 1:
+        return _multi_epoch_skillopt_result(inputs, output, environment, summary, history)
     candidates = sorted(optimization.glob('steps/step_*/candidate_skill.md'))
     initial = inputs['initial_skill'].read_text(encoding='utf-8')
     changed = [path for path in candidates if path.read_text(encoding='utf-8') != initial]

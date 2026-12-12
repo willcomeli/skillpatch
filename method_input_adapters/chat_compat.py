@@ -1,6 +1,11 @@
-"""Adapt GPT-5.5 chat request parameters without editing upstream methods."""
+"""Normalize direct API model names and GPT-5.5 chat parameters."""
 
 from contextlib import contextmanager
+
+
+def api_model_name(model):
+    """Remove the LiteLLM transport prefix for direct OpenAI-compatible calls."""
+    return model.removeprefix("openai/") if isinstance(model, str) else model
 
 
 def is_gpt55(model):

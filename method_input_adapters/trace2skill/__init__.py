@@ -1,3 +1,3 @@
-"""Trace2Skill archive-to-log adaptation."""
+"""Compatibility exports; new code imports method.trace2skill."""
 
-from .results import export_results
+from method.trace2skill import export_results

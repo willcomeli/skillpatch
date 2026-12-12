@@ -4,10 +4,15 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from method_input_adapters.chat_compat import ChatClient, chat_parameters, skillopt_chat_parameters
+from method_input_adapters.chat_compat import ChatClient, api_model_name, chat_parameters, skillopt_chat_parameters
 
 
 class ChatParameterTests(unittest.TestCase):
+    def test_direct_api_model_removes_only_the_openai_transport_prefix(self):
+        self.assertEqual(api_model_name("openai/gpt-5.6-sol"), "gpt-5.6-sol")
+        self.assertEqual(api_model_name("gpt-5.6-sol"), "gpt-5.6-sol")
+        self.assertEqual(api_model_name("other-provider/model"), "other-provider/model")
+
     def test_gpt55_rewrites_token_limit_and_omits_sampling_without_mutating_input(self):
         original = {'model': 'gpt-5.5', 'messages': [{'role': 'user', 'content': 'test'}],
                     'max_tokens': 8192, 'temperature': 0, 'top_p': 1, 'timeout': 45}

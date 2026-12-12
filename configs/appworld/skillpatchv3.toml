@@ -1,0 +1,43 @@
+benchmark = "appworld"
+test_manifest = "test_tasks.json"
+
+[models]
+execution_config = "execution.full.toml"
+execution_env_file = "appworld.env"
+method_config = "evolution.toml"
+method_env_file = "appworld.env"
+method_backend = "streaming"
+
+[embedding]
+python = "../../.venvs/skillpatchv3-embeddings/bin/python"
+model = "sentence-transformers/all-MiniLM-L6-v2"
+path = "../../.venvs/skillpatchv3-embeddings/models/minilm-v2"
+
+[execution]
+max_tokens = 0
+calibration_port = 37000
+test_port = 37200
+stream = true
+
+[v3]
+top_k_similar_success = 3
+coarse_retrieval_size = 6
+retrieval_alpha = 0.7
+enable_llm_rerank = false
+min_attr_confidence = 0.6
+min_anchor_support = 2
+small_sample_threshold = 4
+singleton_confidence = 0.85
+gap_cluster_threshold = 0.75
+max_bundle_snippets = 5
+max_bundle_successes = 5
+max_obs_chars = 600
+max_local_pos = 3
+max_local_neg = 3
+max_calib_iters = 3
+regression_penalty = 2.0
+max_global_reg_tasks = 20
+max_regression_tolerance = 0
+structured_retries = 2
+unscored_execution_retries = 2
+random_seed = 100

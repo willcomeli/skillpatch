@@ -1,12 +1,12 @@
 # 方法输入适配层
 
-共享 SkillsBench、ALFWorld、ScienceWorld、AppWorld 执行器；保留原始执行输出，分别转换为各个方法的输入。本目录包含 SkillPatch、SkillOpt 和 Trace2Skill 的适配层。
+共享 SkillsBench、ALFWorld、ScienceWorld、AppWorld 执行器。本目录保留 SkillPatch 输入适配，以及基线共用的执行存档读取、执行桥和模型参数适配。SkillOpt、Trace2Skill 的专属输入转换与方法流程已迁入 method/；本目录中的同名子包只作旧导入兼容。
 
 ```text
 method_input_adapters/
 ├── skillpatch/    # 输出 DiagnosisContext
-├── skillopt/      # 输出评分字典及 conversation.json，接入原始训练器
-└── trace2skill/   # 输出完整日志，接入原始分析和演化流程
+├── skillopt/      # 旧导入兼容；实现位于 method/skillopt
+└── trace2skill/   # 旧导入兼容；实现位于 method/trace2skill
 ```
 
 SkillPatch 的公共调用入口为 `from method_input_adapters.skillpatch import build_diagnosis_context`。
@@ -18,11 +18,11 @@ SkillPatch 的公共调用入口为 `from method_input_adapters.skillpatch impor
 ```bash
 uv venv .venvs/methods --python 3.12
 uv pip install --python .venvs/methods/bin/python -r method_input_adapters/requirements.lock.txt
-uv pip install --python .venvs/methods/bin/python --no-deps -e ./method/skillopt
+uv pip install --python .venvs/methods/bin/python --no-deps -e ./third_party/skillopt
 .venvs/methods/bin/python -m method_input_adapters --help
 ```
 
-依赖锁记录本次验证环境；三个方法的源代码继续保存在 `method/`。Trace2Skill 在调用时加载本地快照，不修改其源代码。测试命令：
+依赖锁记录验证环境。我们维护的方法集成位于 method/，两个基线的固定上游源码位于 third_party/，由 Git 子模块管理。首次使用前执行 git submodule update --init third_party/skillopt third_party/trace2skill。测试命令：
 
 ```bash
 .venvs/methods/bin/python -m unittest discover -s tests -q

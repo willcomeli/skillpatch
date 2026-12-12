@@ -9,7 +9,7 @@ from unittest.mock import patch
 from types import SimpleNamespace
 
 from method_input_adapters.archive import load_archive, read_json, write_json
-from method_input_adapters.skillopt import export_results, create_adapter
+from method.skillopt import export_results, create_adapter
 from method_input_adapters.execution import load_tasks
 from method_input_adapters.execution import SharedExecutorBridge
 
@@ -80,7 +80,7 @@ class SkillOptIntegrationTests(unittest.TestCase):
         from skillopt.config import load_config, flatten_config
         from skillopt.engine.trainer import ReflACTTrainer
         root = Path(__file__).resolve().parents[1]
-        cfg = flatten_config(load_config(str(root / 'method/skillopt/configs/_base_/default.yaml')))
+        cfg = flatten_config(load_config(str(root / 'third_party/skillopt/configs/_base_/default.yaml')))
         skill = self.root / 'initial.md'; skill.write_text('# Procedure\nDo the task.\n')
         cfg.update(out_root=str(self.root / 'train'), skill_init=str(skill), train_size=1,
                    num_epochs=1, batch_size=1, accumulation=1, merge_batch_size=2,
@@ -117,7 +117,7 @@ class Trace2SkillResultTests(unittest.TestCase):
     record = ResultAdapterTests.record
 
     def test_logs_retain_long_trajectories_and_outcome_filename(self):
-        from method_input_adapters.trace2skill import export_results as trace_export
+        from method.trace2skill import export_results as trace_export
         text = 'long observation ' * 50000
         source = self.record('appworld', success=True, score=1.,
                              trajectory=[dict(step=0, observation='initial', action='run code', next_observation=text)])
@@ -127,7 +127,7 @@ class Trace2SkillResultTests(unittest.TestCase):
         self.assertEqual(row['task_id'], 'task/one')
 
     def test_failed_science_score_preserved(self):
-        from method_input_adapters.trace2skill import export_results as trace_export
+        from method.trace2skill import export_results as trace_export
         row = trace_export([self.record('scienceworld', score=0.5)], self.root / 'trace')[0]
         self.assertEqual(row['score'], .5)
         self.assertTrue(Path(row['log_path']).name.endswith('_FAILED.md'))

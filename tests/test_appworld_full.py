@@ -73,6 +73,40 @@ class AppWorldFullTests(unittest.TestCase):
         self.assertTrue(state['full_train_coverage'])
         self.assertFalse(state['test_split_used'])
 
+    def test_three_and_five_epochs_are_frozen_before_any_method_runs(self):
+        import yaml
+        for epochs in (3, 5):
+            with self.subTest(epochs=epochs):
+                name = f"epochs-{epochs}"
+                state = self.invoke(name, methods=("skillopt",), skillopt_epochs=epochs, prepare_only=True)
+                self.assertEqual(state["status"], "prepared", state)
+                plan = self.read(self.root / name / "plan.json")
+                config = yaml.safe_load((self.root / name / "inputs/skillopt.yaml").read_text())
+                self.assertEqual(plan["skillopt"]["num_epochs"], epochs)
+                self.assertEqual(config["train"]["num_epochs"], epochs)
+        self.assertEqual(self.inputs_seen, [])
+        self.network.assert_not_called()
+
+    def test_cli_dispatches_selected_methods_with_either_input_source(self):
+        from set_up.cli import main
+
+        for flag, path, keyword in (
+            ('--config', self.execution_config, 'config_path'),
+            ('--trajectory-manifest', self.manifest_path, 'manifest_path'),
+        ):
+            with (
+                self.subTest(flag=flag),
+                patch('set_up.appworld_full.load_environment', return_value=self.environment),
+                patch('set_up.appworld_full.run_full', return_value={'status': 'prepared'}) as run,
+                patch('builtins.print'),
+            ):
+                status = main(['appworld', 'experiment', flag, str(path),
+                               '--methods', 'trace2skill', 'skillopt', '--prepare-only'])
+                self.assertEqual(status, 0)
+                run.assert_called_once()
+                self.assertEqual(run.call_args.kwargs[keyword], path)
+                self.assertEqual(run.call_args.kwargs['methods'], ['trace2skill', 'skillopt'])
+
     def test_existing_full_manifest_runs_all_train_and_dev_without_recollection(self):
         before = tree_hashes(self.manifest_path.parent)
         with patch('set_up.appworld_full.collect', side_effect=AssertionError('Recollected frozen evidence')) as collector:

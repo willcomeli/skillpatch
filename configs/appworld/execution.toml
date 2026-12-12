@@ -3,7 +3,7 @@
 [task]
 benchmark = "appworld"
 path = "train_tasks.json"
-skill_path = "initial_skill.md"
+skill_path = "../../skills/appworld/initial/SKILL.md"
 
 [agent]
 name = "native"
@@ -18,10 +18,10 @@ backend = "eviskill"
 timeout_sec = 300
 
 [runtime.runner_options]
-# workspace/dataset/appworld contains source; this location has downloaded data.
-data_dir = "/home/lihanlun123/workspace/experiments/appworld-ds/data"
+# Data is stored next to the repository; see configs/appworld/README.md.
+data_dir = "../../../appworld/data"
 auto_server = true
-server_python = "/home/lihanlun123/workspace/experiments/appworld-ds/.venv/bin/python"
+server_python = "../../.venvs/appworld/bin/python"
 server_port_start = 24500
 max_steps = 100
 action_history_length = 8

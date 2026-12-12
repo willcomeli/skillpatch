@@ -1,0 +1,40 @@
+benchmark = "appworld"
+test_manifest = "test_tasks.json"
+prompts_dir = "../../prompts/skillpatchv4"
+
+[models]
+execution_config = "execution.full.toml"
+execution_env_file = "appworld.env"
+method_config = "evolution.toml"
+method_env_file = "appworld.env"
+
+[execution]
+# 0 omits the client output cap; provider limits still apply. Task step limits are unchanged.
+max_tokens = 0
+stream = true
+train_port = 38400
+test_port = 38600
+unscored_retries = 2
+
+[localization]
+max_reference_rollouts = 2
+top_k_success_references = 3
+max_obs_chars = 1200
+group_by_family = true
+
+[cases]
+inv_count = 2
+con_count = 2
+
+[patch_budget]
+max_clarification_chars = 500
+max_example_chars = 300
+
+[replay]
+max_iterations = 3
+retain_on_score_gain = 0.25
+min_score_for_partial_retain = 0.5
+regression_samples_per_family = 2
+max_regression_drop = 0.0
+verify_composed_skill = false
+enable_consolidation = false

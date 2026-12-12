@@ -1,0 +1,32 @@
+# Model roles use scienceworld.env (execution) and scienceworld_evolve.env (method).
+# One shared batch contains all valid original trajectories; missing trajectories
+# remain excluded and are listed in the frozen experiment plan.
+[skillopt.train]
+num_epochs = 1
+accumulation = 1
+seed = 100
+
+[skillopt.gradient]
+minibatch_size = 1
+merge_batch_size = 8
+analyst_workers = 1
+failure_only = false
+
+[skillopt.optimizer]
+learning_rate = 2
+min_learning_rate = 1
+use_slow_update = false
+use_meta_skill = false
+
+[skillopt.evaluation]
+use_gate = true
+sel_env_num = 0
+eval_test = false
+
+[trace2skill]
+max_output_tokens = 32768
+
+[ports]
+skillopt_dev = 33000
+skillopt_test = 33200
+trace2skill_test = 33400

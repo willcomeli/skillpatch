@@ -26,6 +26,8 @@ class ChatClient:
     """Chat Completions client with explicitly configured transient-request retries."""
     def __init__(self, config, environment):
         self.config = config
+        if type(config.max_tokens) is not int or config.max_tokens < 0:
+            raise ValueError('max_tokens must be a nonnegative integer; 0 delegates the limit to the server')
         self.key = environment.get(config.api_key_env)
         self.url = config.base_url or environment.get(config.base_url_env)
         self.request_attempts = 0
@@ -82,7 +84,8 @@ class ChatClient:
         finish = choice.get('finish_reason')
         summary = {'request_attempt': self.request_attempts, 'model': self.config.model,
                    'finish_reason': finish, 'content_chars': len(content) if isinstance(content, str) else None,
-                   'reasoning_chars': result.get('reasoning_chars'), 'usage': result.get('usage')}
+                   'reasoning_chars': result.get('reasoning_chars'), 'usage': result.get('usage'),
+                   'client_max_tokens': self.config.max_tokens or None}
         if self.diagnostics_path is not None:
             with self.diagnostics_path.open('a', encoding='utf-8') as log:
                 log.write(json.dumps(redact(summary, self.secrets), ensure_ascii=False) + '\n')
@@ -117,7 +120,9 @@ class ChatClient:
 
     def chat(self, messages):
         body = {'model': self.config.model, 'messages': messages,
-                'temperature': self.config.temperature, 'max_tokens': self.config.max_tokens}
+                'temperature': self.config.temperature}
+        if self.config.max_tokens:
+            body['max_tokens'] = self.config.max_tokens
         for attempt in range(self.config.max_retries + 1):
             try:
                 result = self._request(body)

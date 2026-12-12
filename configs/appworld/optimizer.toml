@@ -1,5 +1,5 @@
 # One shared optimizer model for Trace2Skill, SkillOpt and SkillPatch.
-# Fill METHOD_MODEL, METHOD_API_KEY and METHOD_BASE_URL in .env.
+# Read METHOD_* and SKILLPATCH_HARNESS from --env-file configs/appworld/appworld.env.
 [optimizer]
 model_env = "METHOD_MODEL"
 api_key_env = "METHOD_API_KEY"

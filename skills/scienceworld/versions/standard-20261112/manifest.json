@@ -1,0 +1,45 @@
+{
+  "id": "scienceworld-standard-20261112",
+  "benchmark": "scienceworld",
+  "method": "skillpatch",
+  "induction": "standard",
+  "initial_id": "scienceworld-initial",
+  "destination": "scienceworld/versions/standard-20261112",
+  "kind": "patched",
+  "status": "evaluated",
+  "patch_count": 10,
+  "patch_schema_version": 1,
+  "base_skill_sha256": "sha256:67c7599b06e59977246fde7a030878efd851c0f24a5778e15809e1cc1da8fb32",
+  "bundle_digest": "sha256:6e3c1fe4eea587c6502e73c0d07eb652c74f3117685af92a2e84a8b1abdb7d10",
+  "stage3_status": "candidate",
+  "source_candidate_count": 29,
+  "evaluation": {
+    "split": "test",
+    "source": "runs/scienceworld/20261108-192240-train-pJTJ5L/final-eval-20261112T105513Z-2023358/patched/test/result.json",
+    "source_sha256": "sha256:77a3775c3a79e29433fbb8d00cfd881d09744abe140d99b70b85fdc112c8bc91",
+    "count": 211,
+    "success": 148,
+    "success_rate": 0.7014218009478673,
+    "mean_score": 0.8023222748815165
+  },
+  "sources": {
+    "bundle": {
+      "path": "runs/scienceworld/20261108-192240-train-pJTJ5L/stage3-batch-gpt56-sol-20261112T092414Z-1034871/candidate_skill",
+      "files": {
+        "SKILL.md": "sha256:67c7599b06e59977246fde7a030878efd851c0f24a5778e15809e1cc1da8fb32",
+        "SKILL_PATCHES.json": "sha256:e1725a74292db7bb8a7bd4e355cfe5e5a5e3ebb0344dae2371d0ced70c571e00",
+        "SKILL_PATCHES.md": "sha256:5577b341dd1e10ae0d2bfcaaf0db2c4aa1409cca7624af31c553ff5a653786e4"
+      }
+    },
+    "receipt": {
+      "path": "runs/scienceworld/20261108-192240-train-pJTJ5L/stage3-batch-gpt56-sol-20261112T092414Z-1034871/bundle_receipt.json",
+      "sha256": "sha256:8291e1042620690263248f4135ec23e4509242d73f2821da07669e31ada797bf"
+    }
+  },
+  "artifact_hashes": {
+    "bundle/SKILL.md": "sha256:67c7599b06e59977246fde7a030878efd851c0f24a5778e15809e1cc1da8fb32",
+    "bundle/SKILL_PATCHES.json": "sha256:e1725a74292db7bb8a7bd4e355cfe5e5a5e3ebb0344dae2371d0ced70c571e00",
+    "bundle/SKILL_PATCHES.md": "sha256:5577b341dd1e10ae0d2bfcaaf0db2c4aa1409cca7624af31c553ff5a653786e4",
+    "effective_skill.md": "sha256:2a352e1624c48d0361b94c3252c0191256f1937255dff83c56ffb7414d50d006"
+  }
+}

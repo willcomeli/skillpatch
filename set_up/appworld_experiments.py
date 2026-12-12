@@ -51,9 +51,9 @@ def skillpatch(manifest_path, output, environment, *, profile='experiment', task
     manifest = load_manifest(manifest_path)
     manifest_digest = sha256_file(manifest_path)
     rows = manifest['rows'][:task_limit] if task_limit else manifest['rows']
-    discovery = load_discovery_config(diagnosis_config or ROOT / 'configs/skillpatch-stage1.toml',
+    discovery = load_discovery_config(diagnosis_config or ROOT / 'configs/appworld/evolution.toml',
                                       environment=environment)
-    generation = load_stage2_config(stage2_config or ROOT / 'configs/skillpatch-stage2.toml',
+    generation = load_stage2_config(stage2_config or ROOT / 'configs/appworld/evolution.toml',
                                    environment=environment)
     generation_agent = generation.agent_config(environment)
     if not prepare_only:

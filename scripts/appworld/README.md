@@ -1,5 +1,9 @@
 # AppWorld 全流程连通测试与单轮改进
 
+Vanilla、普通 SkillPatch 和 Boundary-Aware 的当前进度、预检查脚本及待接入接口见 [三组实验运行计划](THREE_VARIANTS.md)。
+
+node01 的独立环境、数据路径与 ScienceWorld 同模型配置见 [AppWorld 安装和配置](../../configs/appworld/README.md)。
+
 三个方法共用同一份初始 Skill 和第一轮训练轨迹。采集一次后，重复使用同一个 `trajectory_manifest.json`。全流程连通测试覆盖执行器存档、三种方法的真实改进、候选交付、改进后的执行和官方评分。通过条件是流程完成，不要求提高得分。SkillPatch 不运行 dev；连通测试会检查 Trace2Skill 和 SkillOpt 的 dev 执行接口；正式实验只有 SkillOpt 使用 dev 门控。
 
 所有命令在项目根目录运行。脚本使用 `.venvs/methods/bin/python`，可通过 `SKILLPATCH_PYTHON` 指定其他解释器。默认读取根目录 `.env`，可传 `--env-file`；加载器沿用已有规则：非空进程环境变量优先于文件。同一输出目录不可复用，省略 `--output` 会在 `runs/appworld/` 创建唯一目录。
@@ -261,3 +265,25 @@ AppWorld 执行模型耗尽固定输出预算时，重试耗尽后记录 `termin
 执行通道若要求流式 Chat Completions，可在根目录 `.env` 设置 `EXECUTION_STREAM=true`。原生执行器会汇总完整流式响应并检查终止标记，断流按连接错误处理，保持执行模型及采样参数不变。默认仍使用非流式；服务端明确返回非流式禁用的 400 时也会自动切换。
 
 原生执行器对空正文或 `finish_reason=length` 的动作会按冻结配置中的 `max_retries` 重试相同请求；不提高 token 预算，不执行残缺代码，也不把执行异常视为任务得分为零。每个新执行目录的 `model_responses.jsonl` 保存结束原因、正文/推理长度和服务端返回的 token 用量，便于区分空回复与截断。格式错误、内容过滤等不自动重试。
+
+共享诊断后的双策略生成和整合请使用 evolve.sh（调用 appworld evolve），参数与完整示例见 [三组运行计划](THREE_VARIANTS.md)。--stop-after stage2 只生成候选；默认运行到 Stage 3，不启动 replay/test。旧 experiment/smoke 脚本仍保留其原来的训练协议。
+
+最终整合包测试使用 evaluate.sh；从已完成 Stage 2 继续两组 Stage 3 并并行测试三组，使用 evaluate_three_variants.sh RUN_ROOT。脚本最终调用 appworld compare。完整步骤、恢复规则及输出见 [三组计划](THREE_VARIANTS.md#stage-3-与三组正式测试)。旧 evaluate --training/--experiment 协议继续兼容。
+
+
+## SkillOpt 与 Trace2Skill 完整评测
+
+运行 scripts/appworld/run_baselines.sh RUN_ROOT TRAJECTORY_MANIFEST [ENV_FILE] [REFERENCE_ROOT]。TRAJECTORY_MANIFEST 必须是已完成的官方完整 train；默认 ENV_FILE 为 configs/appworld/appworld.env。可选 REFERENCE_ROOT 是已有三组评测的根目录，只读取评分，不重跑旧方法。
+
+优化顺序执行，复用冻结训练轨迹；每个方法优化一完成便独立启动测试，不等待另一个优化结束。SkillOpt 测试可与 Trace2Skill 优化重叠，两组测试使用独立的 25800 / 26000 端口。最终 Skill 保存于 RUN_ROOT/<method>/final/skill，来源和文件哈希保存于 final/receipt.json，评分位于 evaluation/result.json，比较位于 RUN_ROOT/comparison.json。建议在 tmux 中运行。
+
+恢复时传同一运行根目录。已完成优化和有效官方评分保持不变；如果优化本身失败，脚本保留失败存档并报告，不自动丢弃存档重新优化。各组 evaluation.exit_code 与根 evaluation.exit_code 用于后台监测。
+
+## SkillOpt 多 epoch
+
+统一入口 appworld experiment 新增 --skillopt-epochs 3（或 5），默认仍为 1。
+该值写入冻结的 plan.json 与 inputs/skillopt.yaml，再交给原版 SkillOpt trainer。
+每个 epoch 覆盖完整 train，仅首次训练 rollout 复用初始轨迹，后续使用当前 Skill 重新执行；
+原始 dev 门控保留。多 epoch 的最终交付以 best_skill.md 为准，可以是较早 epoch 选中的版本，
+并对选中版本进行来源任务评估。不同 epoch 配置使用不同 output 目录，--prepare-only
+可先检查与冻结配置而不调用模型。Trace2Skill 保留原版单轮流程。

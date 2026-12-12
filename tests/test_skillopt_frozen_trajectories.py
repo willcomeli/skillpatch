@@ -58,10 +58,21 @@ class SkillOptFrozenTrajectoryTests(unittest.TestCase):
         self.addCleanup(runner_patch.stop)
 
     def adapter(self, **kwargs):
-        from method_input_adapters.skillopt.adapter import SharedExecutionAdapter
+        from method.skillopt.adapter import SharedExecutionAdapter
         return SharedExecutionAdapter(kwargs.pop('tasks', load_tasks(self.method_manifest)), self.bridge,
                                       frozen_trajectory_manifest=self.frozen_manifest,
                                       initial_skill=kwargs.pop('initial_skill', self.skill), **kwargs)
+
+    def test_resuming_frozen_rollout_does_not_reuse_initial_trajectories_next_epoch(self):
+        first = self.root / "first-train"
+        initial = self.skill.read_text()
+        self.adapter().rollout([self.train_entry], initial, first, use_eval_feedback=True)
+        resumed = self.adapter(resume=True)
+        resumed.rollout([self.train_entry], initial, first, use_eval_feedback=True)
+        later = self.root / "later-train"
+        resumed.rollout([self.train_entry], initial + "Check date boundaries.", later, use_eval_feedback=True)
+        self.assertEqual(len(self.live_calls), 1)
+        self.assertFalse((later / "frozen_trajectory_reuse.json").exists())
 
     def test_validation_candidate_and_later_initial_rollouts_are_live(self):
         before = tree_hashes(self.frozen_manifest.parent)
@@ -82,7 +93,7 @@ class SkillOptFrozenTrajectoryTests(unittest.TestCase):
         self.assertEqual(tree_hashes(self.frozen_manifest.parent), before)
 
     def test_upstream_trainer_uses_frozen_first_step_and_live_second_epoch(self):
-        from method_input_adapters.skillopt.training import train
+        from method.skillopt.pipeline import train
         settings = self.root / 'skillopt.yaml'
         settings.write_text('train:\n  num_epochs: 2\n  batch_size: 1\n  accumulation: 1\n'
                             'gradient:\n  minibatch_size: 1\n  analyst_workers: 1\n'
@@ -92,7 +103,7 @@ class SkillOptFrozenTrajectoryTests(unittest.TestCase):
         patches = [{'source_type': 'failure', 'batch_size': 1,
                     'patch': {'reasoning': 'Missing precondition.',
                               'edits': [{'op': 'append', 'content': 'Check date boundaries.'}]}}]
-        with patch('method_input_adapters.skillopt.training.SharedExecutorBridge', return_value=self.bridge), \
+        with patch('method.skillopt.pipeline.SharedExecutorBridge', return_value=self.bridge), \
                 patch('skillopt.gradient.reflect.run_minibatch_reflect', return_value=patches), \
                 patch('skillopt.gradient.aggregate.chat_optimizer', side_effect=AssertionError('Unexpected LLM call')), \
                 patch('skillopt.optimizer.clip.chat_optimizer', side_effect=AssertionError('Unexpected LLM call')):
@@ -108,6 +119,56 @@ class SkillOptFrozenTrajectoryTests(unittest.TestCase):
         self.assertTrue((self.root / 'training/steps/step_0001/rollout/frozen_trajectory_reuse.json').exists())
         self.assertFalse((self.root / 'training/steps/step_0002/rollout/frozen_trajectory_reuse.json').exists())
         self.assertIn('Check date boundaries.', (self.root / 'training/best_skill.md').read_text())
+
+
+    def test_upstream_three_and_five_epochs_use_current_skill_after_first_epoch(self):
+        from contextlib import redirect_stdout
+        import io
+        from method.skillopt.pipeline import train
+        for epochs in (3, 5):
+            with self.subTest(epochs=epochs):
+                settings = self.root / f"epochs-{epochs}.yaml"
+                settings.write_text(f"train:\n  num_epochs: {epochs}\n  batch_size: 1\n  accumulation: 1\n"
+                    "gradient:\n  minibatch_size: 1\n  analyst_workers: 1\n"
+                    "optimizer:\n  use_slow_update: false\n  use_meta_skill: false\n"
+                    "  learning_rate: 2\n  min_learning_rate: 1\n  lr_scheduler: constant\n"
+                    "evaluation:\n  sel_env_num: 1\n  eval_test: false\n")
+                patches = [{"source_type": "failure", "batch_size": 1,
+                            "patch": {"reasoning": "Missing precondition.",
+                                      "edits": [{"op": "append", "content": "Check date boundaries."}]}}]
+                output = self.root / f"train-{epochs}"
+                before = len(self.live_calls)
+                with patch("skillopt.gradient.reflect.run_minibatch_reflect", return_value=patches), \
+                        patch("skillopt.gradient.aggregate.chat_optimizer", side_effect=AssertionError("Unexpected model request")), \
+                        patch("skillopt.optimizer.clip.chat_optimizer", side_effect=AssertionError("Unexpected model request")), \
+                        redirect_stdout(io.StringIO()):
+                    summary = train(self.method_manifest, self.skill, output, self.environment,
+                                    config=settings, model="fixture", execution_bridge=self.bridge,
+                                    frozen_trajectory_manifest=self.frozen_manifest)
+                    self.assertEqual(summary["total_steps"], epochs)
+                    self.assertEqual([r["epoch"] for r in summary["epoch_stats"]], list(range(1, epochs + 1)))
+                    calls = [r for r in self.live_calls[before:] if r[0] == "training"]
+                    self.assertEqual(len(calls), epochs - 1)
+                    self.assertTrue(all("Check date boundaries." in r[1] for r in calls))
+                    call_count = len(self.live_calls)
+                    resumed = train(self.method_manifest, self.skill, output, self.environment,
+                                    config=settings, model="fixture", execution_bridge=self.bridge,
+                                    frozen_trajectory_manifest=self.frozen_manifest, resume=True)
+                    self.assertEqual(resumed["total_steps"], epochs)
+                    self.assertEqual(len(self.live_calls), call_count)
+
+    def test_explicit_resume_reuses_scored_failed_rollout_and_checks_skill(self):
+        output = self.root / "resumable-validation"
+        text = self.skill.read_text()
+        rows = self.adapter().rollout([self.val_entry], text, output)
+        self.assertEqual(rows[0]["hard"], 0)
+        calls = len(self.live_calls)
+        saved = self.adapter(resume=True).rollout([self.val_entry], text, output)
+        self.assertEqual(rows, saved)
+        self.assertEqual(len(self.live_calls), calls)
+        with self.assertRaisesRegex(ValueError, "inputs or files changed"):
+            self.adapter(resume=True).rollout([self.val_entry], text + "Changed", output)
+        self.assertEqual(len(self.live_calls), calls)
 
     def test_changed_initial_skill_is_rejected_before_calls(self):
         other = self.root / 'other.md'
